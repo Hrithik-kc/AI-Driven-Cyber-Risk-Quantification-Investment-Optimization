@@ -1,0 +1,1 @@
+"""Sample EDR adapter (simulated)."""

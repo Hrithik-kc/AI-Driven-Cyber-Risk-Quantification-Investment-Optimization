@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.next/
+data/app.db
+data/raw_uploads/*
+data/snapshots/*
+data/models/*
+!data/raw_uploads/.gitkeep
+!data/snapshots/.gitkeep
+!data/models/.gitkeep
+# NOTE: do NOT ignore .agents/ - Antigravity needs to index it.

@@ -1,0 +1,1 @@
+"""Sample CSPM adapter (simulated)."""

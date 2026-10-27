@@ -1,0 +1,8 @@
+# Maturity scale (define what each level means; it is NOT effectiveness)
+levels:
+  0: {name: Not implemented, meaning: "No control in place"}
+  1: {name: Initial, meaning: "Ad hoc, undocumented"}
+  2: {name: Developing, meaning: "Documented but inconsistent"}
+  3: {name: Defined, meaning: "Standardized and mostly followed"}
+  4: {name: Managed, meaning: "Measured and reviewed"}
+  5: {name: Optimized, meaning: "Continuously improved"}

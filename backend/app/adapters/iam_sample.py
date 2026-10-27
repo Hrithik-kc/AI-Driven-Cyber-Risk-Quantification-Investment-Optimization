@@ -1,0 +1,1 @@
+"""Sample IAM adapter (simulated)."""
