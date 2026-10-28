@@ -34,24 +34,47 @@ class AssessResponse(BaseModel):
 
 class OptimizeRequest(BaseModel):
     budget: float = Field(..., ge=0, description="Maximum spend ($)")
+    baseline_eal: float | None = Field(None, ge=0, description="Optional override for baseline EAL")
+    mandatory_controls: list[int | str] | None = Field(
+        None, description="IDs of candidate controls that must be selected"
+    )
+    excluded_controls: list[int | str] | None = Field(
+        None, description="IDs of candidate controls that must NOT be selected"
+    )
+    dependencies: dict[str, list[str]] | None = Field(
+        None, description="Prerequisite dependencies (child_id -> list of parent_ids)"
+    )
 
 
 class ControlOut(BaseModel):
-    id: int
+    id: int | str
     name: str
     cost: float
     effectiveness: float
+    rationale: str | None = None
 
     model_config = {"from_attributes": True}
 
 
 class OptimizeResponse(BaseModel):
     status: str
-    selected_controls: list[ControlOut]
+    is_feasible: bool = True
+    selected_controls: list[ControlOut] = []
     total_cost: float
-    residual_cvar: float
+    remaining_budget: float
+    baseline_eal: float
+    residual_eal: float
+    estimated_eal_reduction: float
     risk_reduction: float
-    rosi: float
+    baseline_var: float | None = None
+    residual_var: float | None = None
+    var_reduction: float | None = None
+    baseline_cvar: float | None = None
+    residual_cvar: float | None = None
+    cvar_reduction: float | None = None
+    rosi: float = 0.0
+    rationale: str | None = None
+    infeasibility_reason: str | None = None
 
 
 class AssessmentOut(BaseModel):
@@ -150,19 +173,21 @@ def assess_risk(req: AssessRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/optimize", response_model=OptimizeResponse)
 def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
-    """Run budget-constrained optimization against stored controls."""
-    # Fetch the latest assessment's CVaR as the baseline
+    """Run budget-constrained optimization against stored controls to minimize residual EAL."""
+    # Fetch the latest assessment as baseline reference if not overridden
     latest: Assessment | None = (
         db.query(Assessment).order_by(Assessment.id.desc()).first()
     )
-    if latest is None:
+    if latest is None and req.baseline_eal is None:
         from fastapi import HTTPException
         raise HTTPException(
             status_code=400,
-            detail="No assessment found. Run /api/assess first.",
+            detail="No assessment found and no baseline_eal provided. Run /api/assess first.",
         )
 
-    baseline_cvar = latest.cvar_95
+    baseline_eal = req.baseline_eal if req.baseline_eal is not None else latest.eal
+    baseline_var = latest.var_95 if latest is not None else None
+    baseline_cvar = latest.cvar_95 if latest is not None else None
 
     # Fetch all controls from DB
     controls_db = db.query(Control).all()
@@ -177,9 +202,14 @@ def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
     ]
 
     result = optimize_investments(
-        baseline_cvar=baseline_cvar,
+        baseline_eal=baseline_eal,
         controls=controls_list,
         budget=req.budget,
+        mandatory_controls=req.mandatory_controls,
+        excluded_controls=req.excluded_controls,
+        dependencies=req.dependencies,
+        baseline_var=baseline_var,
+        baseline_cvar=baseline_cvar,
     )
 
     return OptimizeResponse(**result)
