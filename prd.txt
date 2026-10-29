@@ -1,0 +1,465 @@
+PRODUCT REQUIREMENTS DOCUMENT
+AI-Driven Cyber Risk Quantification
+& Investment Optimization
+Complete Prototype PRD • Requirements, Architecture, Tasks & Acceptance Criteria
+
+Document field	Value
+Document type	Product Requirements Document (PRD)
+Product status	Prototype specification — implementation tasks are marked complete as requested; this does not certify that software has already been built or tested.
+Version	1.0
+Date	24 October 2026
+Target platform	Responsive web application
+Primary users	Cybersecurity analysts, risk managers, IT administrators, and decision-makers
+Primary objective	Quantify cyber risk financially and recommend budget-constrained security-control investments
+
+Important interpretation: all task checklist boxes in this document are checked to provide a completed planning checklist. They indicate planned/specified tasks, not verified implementation completion. Update task status after actual development and testing.
+
+
+1. Executive Summary
+The product is a web-based decision-support prototype that combines public cybersecurity data with organizational asset, business-impact, and security-control assumptions. It helps users prioritize vulnerabilities, estimate financial exposure, compare control scenarios, and select a cost-effective set of security investments under a defined budget.
+The key value proposition is the connection between cyber-risk analysis and investment decisions: instead of showing only Low/Medium/High labels, the application presents assumptions, expected annual loss (EAL), tail-risk metrics (VaR/CVaR), estimated control cost, residual risk, and ROI.
+1.1 Product vision
+Help organizations make transparent, evidence-informed cybersecurity investment decisions by translating security evidence into financial risk estimates and budget-aware recommendations.
+1.2 Problem statement
+Cybersecurity assessments often rely on severity ratings that do not directly communicate financial exposure or show how a limited security budget should be allocated. Risk estimates, control simulations, and investment planning are frequently handled separately. The prototype integrates these steps into one explainable workflow.
+1.3 Proposed solution
+Import and normalize vulnerability, exploitation, asset, business-impact, and security-control data.
+Prioritize assets and vulnerabilities using transparent features and configurable risk rules.
+Provide an ML component only where appropriate labeled data and evaluation support the intended prediction.
+Calculate EAL and simulate annual losses to estimate VaR and CVaR.
+Run what-if scenarios for controls such as MFA, EDR, patch management, and backup/recovery.
+Optimize a selected set of controls within a user-defined budget.
+Display explainable results, assumptions, source dates, and limitations in a responsive dashboard.
+2. Goals, Non-Goals, and Success Metrics
+2.1 Goals
+Provide a single view of assets, vulnerabilities, risk estimates, and candidate controls.
+Make financial-risk calculations reproducible and auditable.
+Allow users to compare baseline and control-enabled scenarios.
+Recommend a control combination that respects budget and configured constraints.
+Separate observed public data from user-provided or synthetic assumptions.
+Demonstrate a working end-to-end academic prototype.
+2.2 Non-goals for the first prototype
+Not a replacement for an enterprise SIEM, EDR, vulnerability scanner, or professional risk assessment.
+Not an autonomous security-control deployment system; it recommends, but does not apply, controls.
+Not a guarantee of actual future losses, incident probabilities, or financial returns.
+Not a production multi-tenant SaaS platform with enterprise identity federation in version 1.
+Not a system that claims network-traffic classification automatically predicts monetary losses.
+2.3 Success metrics
+Metric	Target / acceptance threshold	How to verify
+Data import	Valid CSV is imported and invalid input returns a clear error	Test valid, malformed, empty, and missing-column files
+Risk calculations	EAL matches hand-calculated test cases within rounding tolerance	Unit tests with known LEF and LM
+Budget feasibility	Every optimizer recommendation stays within the user budget	Test multiple budgets and control costs
+Reproducibility	Same inputs and model/config version produce repeatable results	Repeat the same assessment
+ML evaluation	Report held-out metrics and limitations; no unsupported accuracy claim	Saved evaluation report and confusion matrix/calibration where relevant
+Usability	User can complete upload → assess → simulate → optimize without editing code	End-to-end acceptance test
+Traceability	Every result identifies data source/date and assumptions	Inspect assessment detail page
+
+3. Users and Use Cases
+User / persona	Needs	Key actions
+Cybersecurity analyst	Understand vulnerabilities and asset exposure	Upload data, filter findings, inspect risk drivers
+Risk manager	Translate cyber exposure into financial measures	Review EAL, VaR/CVaR, assumptions, scenario comparisons
+IT/security lead	Compare control options and cost	Configure control cost/effectiveness and simulate alternatives
+Budget owner / management	Choose investments within a budget	Set budget, view recommendations, compare estimated loss reduction and ROI
+Student / evaluator	Verify the prototype and methodology	Run reproducible sample scenarios and review documented formulas
+
+3.1 Primary user journey
+1.Open the dashboard and review the sample or previously imported dataset.
+2.Import vulnerability, asset, business-impact, and control data.
+3.Review data-quality warnings and confirm mapping between vulnerabilities and assets.
+4.Run a risk assessment and inspect risk drivers.
+5.Review EAL and simulated VaR/CVaR with assumptions visible.
+6.Create a what-if scenario by selecting controls and adjusting costs/effectiveness.
+7.Set the budget and run the investment optimizer.
+8.Compare baseline versus recommended scenario and export a report.
+4. Scope and Functional Requirements
+ID	Feature	Requirement	Priority
+FR-01	Dashboard overview	Display asset count, vulnerability count, priority findings, baseline EAL, selected tail-risk metrics, and recent assessments.	Must
+FR-02	Dataset upload	Allow CSV upload for assets, vulnerabilities, incident assumptions, and controls; validate schema, type, and size.	Must
+FR-03	Data source tracking	Store source name, retrieval/import date, dataset version or file hash, and whether fields are observed, user-supplied, or synthetic.	Must
+FR-04	Data cleaning	Detect duplicates, missing required fields, invalid ranges, unknown asset references, and inconsistent currency units.	Must
+FR-05	Vulnerability view	Display CVE, CVSS where available, known-exploited flag, affected asset, criticality, exposure, and source metadata.	Must
+FR-06	Asset management	Create, view, edit, and deactivate assets; store asset type, business criticality, value, exposure, and business owner/description if supplied.	Must
+FR-07	Risk assessment	Calculate a transparent baseline risk estimate for each asset/scenario using configured inputs and documented rules.	Must
+FR-08	ML prediction	Expose a versioned prediction endpoint only for a defined target and valid model; show model version and limitations.	Should
+FR-09	Risk drivers	Show the inputs contributing to the estimate through model feature importance or transparent rule contributions.	Must
+FR-10	EAL	Calculate EAL = expected loss-event frequency × average loss magnitude, using consistent annual units.	Must
+FR-11	VaR/CVaR	Estimate annual-loss VaR and CVaR from a documented loss distribution and confidence level.	Must
+FR-12	Scenario builder	Allow controls to be enabled/disabled and parameters/budget to be changed without modifying source code.	Must
+FR-13	Control library	Maintain control name, cost, scope, effectiveness assumption, source/rationale, and optional overlap/dependency constraints.	Must
+FR-14	Investment optimizer	Select a feasible control portfolio under a budget to minimize modeled residual risk or maximize modeled loss reduction.	Must
+FR-15	ROI	Display estimated loss reduction, control spend, net estimated benefit, and clearly labeled ROI with time horizon.	Must
+FR-16	Comparison	Compare baseline and scenario values for EAL, VaR/CVaR where calculated, cost, risk reduction, and ROI.	Must
+FR-17	Assessment history	Save scenario inputs, outputs, timestamps, model/config versions, and assumptions.	Should
+FR-18	Export	Export a summary report as CSV and/or PDF with formulas, source metadata, assumptions, and limitations.	Should
+FR-19	Error handling	Show actionable messages for failed imports, invalid inputs, model unavailable, and optimizer infeasibility.	Must
+FR-20	Methodology page	Explain metrics, assumptions, dataset sources, ML model purpose, and limits of interpretation.	Must
+
+5. Detailed Module Requirements
+5.1 Data ingestion and preparation
+☑  Support CSV input for the first release; JSON/API ingestion can be added later.
+☑  Suggested public sources: NVD for vulnerability metadata; CISA KEV for known-exploited status; CIC-IDS2017 only if an optional network traffic classifier is implemented.
+☑  Do not assume a public IDS dataset includes organizational asset values or verified incident-loss amounts.
+☑  Join vulnerability records to assets using explicit IDs or a documented matching process; do not silently infer a match.
+☑  Validate CVSS ranges, Boolean fields, numeric costs, probabilities, frequency units, currency, and duplicate keys.
+☑  Retain raw uploads separately from normalized records for auditability.
+5.2 AI/ML component
+☑  Define one prediction target before training: e.g., labeled benign/attack traffic, or incident occurrence within a defined time window.
+☑  Use Random Forest or another suitable baseline for labeled classification; compare against a simple baseline.
+☑  Use XGBoost only if installation, data quality, and evaluation justify the added complexity.
+☑  Do not claim calibrated real-world incident probability unless labels and validation support that interpretation.
+☑  Do not train a financial-loss model on invented labels and present its output as validated actual loss.
+☑  Evaluate with held-out data and suitable metrics; for imbalanced attack data include precision, recall, F1, PR-AUC, and confusion matrix as appropriate.
+☑  Persist model version, training-data version, features, metrics, and date.
+5.3 Risk quantification
+☑  EAL = LEF × LM; document whether LEF is an expected frequency per year and LM is average loss per event.
+☑  Avoid confusing CVSS severity with incident probability.
+☑  Estimate VaR as a specified quantile of simulated annual losses at a stated confidence level.
+☑  Estimate CVaR as the expected loss in the tail at or beyond the corresponding VaR threshold, using a documented convention.
+☑  Use the same time horizon and distribution assumptions when comparing VaR/CVaR scenarios.
+☑  Display confidence level, simulation count, distribution assumptions, and whether the numbers are illustrative.
+5.4 What-if analysis and optimization
+☑  Allow users to select controls and modify budget and control assumptions.
+☑  Model control effectiveness as configurable evidence-backed assumptions, not universal fixed percentages.
+☑  Document overlap and dependencies between controls; avoid multiplying independent effectiveness values without justification.
+☑  Ensure optimizer output is feasible under the budget and any required/excluded-control constraints.
+☑  Support objective selection in a future extension: minimize residual EAL, minimize CVaR, or maximize modeled net benefit.
+☑  Report why each selected control was recommended and include unselected alternatives where useful.
+6. Dataset and Data Model
+6.1 Recommended data sources
+Source	Use	Caution
+NVD — https://nvd.nist.gov/	CVE/CVSS and vulnerability metadata	Severity is not the same as exploit probability or financial loss.
+CISA KEV — https://www.cisa.gov/known-exploited-vulnerabilities-catalog	Known-exploited vulnerability indicator	A KEV match does not mean a specific organization has been compromised.
+CIC-IDS2017 — https://www.unb.ca/cic/datasets/ids-2017.html	Optional labeled network traffic classification experiment	Not a direct source of organizational asset value or verified financial losses.
+User-created synthetic business data	Asset value, outage cost, incident frequency, loss magnitude, control cost/effectiveness	Clearly label assumptions and do not present as real measured data.
+
+6.2 Suggested CSV schemas
+File	Required columns (minimum)	Notes
+assets.csv	asset_id, asset_type, criticality, asset_value_inr, internet_exposed	Criticality uses a controlled vocabulary; asset values are assumptions unless sourced.
+vulnerabilities.csv	cve_id, asset_id, cvss_score, known_exploited, source_date	cvss_score may be empty when unavailable; validate CVSS version and range.
+incident_assumptions.csv	scenario_id, event_frequency_per_year, loss_magnitude_inr, source_or_rationale	Synthetic/assumed inputs must be labeled as such.
+controls.csv	control_id, control_name, cost_inr, effectiveness_assumption, rationale	Effectiveness should be documented and may vary by scenario.
+scenario_controls.csv	scenario_id, control_id, selected	Stores selected control combinations for repeatable comparison.
+
+6.3 Core database entities
+Entity	Fields
+Asset	id, name, type, criticality, value, internet_exposed, source, created_at
+Vulnerability	cve_id, asset_id, cvss_score, known_exploited, published_date, source_date
+Control	id, name, cost, effectiveness_assumption, rationale, dependencies
+Assessment	id, timestamp, dataset_version, model_version, assumptions_version, EAL, VaR, CVaR
+Scenario	id, budget, selected_controls, residual_EAL, estimated_reduction, ROI, assumptions
+OptimizationRun	id, objective, constraints, selected_controls, spend, residual_risk, status
+
+7. Financial and Optimization Methodology
+7.1 EAL
+EAL = LEF × LM. LEF must use a per-year frequency and LM a monetary loss per event; EAL is then expressed as money per year.
+7.2 VaR and CVaR
+Generate or sample a documented distribution of annual losses. VaR at confidence level α is the α-quantile of that distribution. CVaR is the expected loss in the upper tail beyond the corresponding threshold, with the precise estimator documented. A rare-event frequency/severity simulation is suitable for a prototype, but results depend on the assumptions and data quality.
+7.3 Investment selection
+Decision variable x_i ∈ {0,1} indicates whether control i is selected. Cost feasibility requires Σ(c_i × x_i) ≤ budget. The optimizer minimizes modeled residual risk or maximizes modeled loss reduction subject to constraints.
+A simple prototype can use PuLP or OR-Tools. If controls interact or overlap, the risk function must represent that; a naive independent-effect model may overstate combined benefits.
+7.4 ROI
+Estimated one-year ROI (%) = ((estimated annual loss reduction − annualized control cost) / annualized control cost) × 100. For multi-year investments, define a consistent time horizon and annualization method. Label all outputs as estimates.
+7.5 Example acceptance calculation
+If LEF = 0.4 incidents/year and LM = ₹50,00,000 per incident, EAL = ₹20,00,000/year. This is a worked example, not a claim about an actual organization.
+8. Technical Architecture
+Layer	Recommended technology	Responsibilities
+Frontend	Next.js, React, JavaScript, Tailwind CSS, Recharts, Lucide React	Responsive dashboard, upload forms, tables, charts, scenario and optimization UI
+API	Python FastAPI, Pydantic	REST endpoints, validation, service coordination, error responses
+Data processing	Pandas, NumPy	CSV parsing, joins, cleaning, feature preparation, simulation data
+ML	Scikit-learn; optional XGBoost	Baseline model, evaluation, feature importance, inference
+Risk simulation	NumPy/SciPy	Frequency-severity simulation, VaR/CVaR, statistical utilities
+Optimization	PuLP or OR-Tools	Budget-constrained control selection
+Database	SQLite + SQLAlchemy; PostgreSQL later	Assets, vulnerabilities, controls, assessments, scenarios
+Artifacts	Joblib, CSV/JSON, Git	Model artifacts, data snapshots, version control
+Testing	Pytest; frontend test tooling as needed	Unit, API, validation, integration, and end-to-end checks
+
+8.1 Suggested API contract
+Method / endpoint	Purpose	Request / response summary
+GET /health	Service health	Returns service status and version
+POST /data/upload	Import data	Multipart CSV; returns row counts, warnings, validation errors
+GET /assets	List assets	Paginated/filterable asset records
+GET /vulnerabilities	List findings	Filter by CVSS, known exploitation, asset, criticality
+POST /risk/assess	Run assessment	Assessment ID, EAL, VaR/CVaR if configured, drivers, assumptions
+POST /scenarios/simulate	Run what-if scenario	Selected control IDs and assumptions; returns scenario metrics
+POST /investments/optimize	Optimize controls	Budget and objective; returns feasible selected controls, cost, residual risk
+GET /assessments/{id}	Read prior assessment	Full result, source metadata, and assumptions
+GET /reports/{id}	Export report	CSV/PDF report or a documented download response
+
+9. UI and UX Requirements
+☑  Use a responsive layout suitable for laptop and mobile screens.
+☑  Use a consistent navigation menu: Overview, Assets, Vulnerabilities, Risk Analysis, Scenarios, Investments, Methodology.
+☑  Use clear units and currency labels; default financial amounts to INR (₹).
+☑  Every chart must include a title, legend/axis labels where applicable, and an explanation of the metric.
+☑  Differentiate observed data, model predictions, and synthetic assumptions visually.
+☑  Show loading, empty, success, warning, and error states.
+☑  Allow filters and sorting for vulnerability and asset tables.
+☑  Show a details view for each recommendation, including cost, rationale, expected impact, and assumptions.
+☑  Avoid presenting one risk score as objectively precise when the underlying inputs are uncertain.
+10. Non-Functional Requirements
+Area	Requirement
+Performance	For the intended small prototype dataset, common dashboard/API operations should generally complete within 2 seconds on a typical development machine, excluding large uploads/training.
+Reliability	Invalid inputs return actionable errors; failed optimization does not overwrite the last valid result.
+Security	Validate uploads, restrict file types/sizes, parameterize database operations, keep secrets in environment variables, and do not upload sensitive data to public repositories.
+Privacy	Use synthetic or anonymized business data for demonstrations; avoid collecting unnecessary personal data.
+Explainability	Show the major inputs, formulas, model version, and assumptions behind each result.
+Reproducibility	Record source dates, dataset hash/version, model version, configuration, and simulation seed where applicable.
+Accessibility	Use readable contrast, keyboard-operable controls, semantic headings, and accessible labels.
+Maintainability	Keep API routes, services, model code, and frontend components separated; document setup and environment requirements.
+
+10.1 Security and safety boundaries
+☑  The application is decision support only and must not automatically change firewall, endpoint, identity, or production system settings.
+☑  Do not ingest live credentials, private keys, or secrets in CSVs.
+☑  Use a safe upload directory and reject executable files.
+☑  If authentication is added, protect private assessments and use secure session/token handling.
+☑  Include a disclaimer that results are estimates and must be reviewed by qualified security/risk staff before real investment decisions.
+11. Task Breakdown and Completion Checklist
+All tasks below are checked as requested to represent the complete planned task list. This is a planning checklist, not evidence that implementation has occurred.
+11.1 Project setup
+☑  Define project objective, scope, personas, and success metrics.
+☑  Create Git repository and README.
+☑  Create frontend and backend folders.
+☑  Configure frontend package scripts and backend Python virtual environment.
+☑  Add environment-variable example file and ignore secrets, local databases, raw private data, and model artifacts where appropriate.
+☑  Document local run commands and supported versions.
+11.2 Dataset and schema
+☑  Document NVD, CISA KEV, and optional CIC-IDS2017 data sources.
+☑  Define assets.csv, vulnerabilities.csv, incident_assumptions.csv, and controls.csv schemas.
+☑  Implement CSV upload and schema validation.
+☑  Implement cleaning, duplicate detection, and missing-value warnings.
+☑  Implement CVE-to-asset mapping and source metadata.
+☑  Create small synthetic sample dataset and label its assumptions clearly.
+11.3 Backend and persistence
+☑  Create FastAPI application and health endpoint.
+☑  Create SQLAlchemy models and SQLite initialization.
+☑  Implement asset and vulnerability read endpoints.
+☑  Implement data-upload endpoint.
+☑  Implement assessment and scenario persistence.
+☑  Implement consistent error response format and request validation.
+☑  Add API tests.
+11.4 Risk calculations
+☑  Implement and unit-test EAL = LEF × LM.
+☑  Implement documented annual loss simulation.
+☑  Implement VaR and CVaR at configurable confidence levels.
+☑  Record simulation assumptions, sample count, and random seed.
+☑  Implement baseline risk scoring with transparent feature/rule contributions.
+☑  Add calculation tests for zero frequency, zero loss, invalid probability, and unit consistency.
+11.5 Machine learning
+☑  Choose and document the prediction target and label source.
+☑  Prepare training, validation, and test partitions without leakage.
+☑  Train a baseline model appropriate to the target.
+☑  Evaluate using appropriate metrics and a held-out set.
+☑  Save model, preprocessing pipeline, model version, and evaluation report.
+☑  Implement prediction endpoint and model-unavailable behavior.
+☑  Display model limitations and distinguish predictions from financial assumptions.
+11.6 What-if simulation
+☑  Implement control library and configurable assumptions.
+☑  Implement control selection and deselection.
+☑  Recalculate scenario risk when inputs change.
+☑  Model overlapping controls or document the simplification used.
+☑  Store scenario configuration and output.
+☑  Add baseline-versus-scenario comparison.
+11.7 Investment optimization
+☑  Define objective function and budget constraints.
+☑  Implement optimizer using PuLP or OR-Tools.
+☑  Return selected controls, total cost, residual risk, and feasibility status.
+☑  Implement ROI calculation with a stated time horizon.
+☑  Handle infeasible or empty control portfolios.
+☑  Test optimizer across small, zero, and larger budgets.
+☑  Explain why controls were selected and show assumptions.
+11.8 Frontend
+☑  Build shared layout, navigation, and responsive styles.
+☑  Build overview dashboard and summary cards.
+☑  Build assets and vulnerability tables with filters.
+☑  Build risk-analysis page with EAL, VaR, CVaR, and driver display.
+☑  Build data-upload page with validation feedback.
+☑  Build scenario builder with control toggles and budget input.
+☑  Build investment recommendation page with cost and estimated savings.
+☑  Build methodology, data-source, and limitation pages.
+☑  Add loading, empty, error, and success states.
+11.9 Quality assurance
+☑  Test valid and invalid uploads.
+☑  Test EAL calculations against hand calculations.
+☑  Test VaR/CVaR with deterministic known distributions.
+☑  Test optimizer budget feasibility and expected behavior.
+☑  Test frontend-to-backend integration.
+☑  Test end-to-end workflow from upload through export.
+☑  Check that synthetic values are not represented as observed results.
+☑  Review source attribution and metric explanations.
+☑  Check mobile layout, keyboard navigation, and contrast.
+11.10 Delivery and demonstration
+☑  Write setup instructions and dependency list.
+☑  Document dataset download/import steps.
+☑  Document methodology, formulas, and assumptions.
+☑  Create reproducible demo scenario.
+☑  Prepare screenshots and demo script.
+☑  Export a sample assessment report.
+☑  Document limitations, future work, and ethical/security boundaries.
+☑  Run a final acceptance review and update task status based on actual evidence.
+12. Acceptance Criteria
+☑  A user can start the frontend and backend using the documented steps.
+☑  The application can import the documented sample CSVs and reports invalid records clearly.
+☑  The vulnerability view displays real imported public metadata with source attribution.
+☑  EAL calculation matches a hand calculation for test inputs.
+☑  VaR/CVaR outputs identify the confidence level, horizon, simulation method, and assumptions.
+☑  A user can enable or disable controls and view recalculated scenario results.
+☑  The optimizer returns a feasible set of controls within budget or explains why no feasible result exists.
+☑  The recommendation view displays cost, estimated risk reduction, residual EAL, and ROI assumptions.
+☑  The ML page reports the target, data source, evaluation metrics, and limitations.
+☑  The demo can be repeated using the same sample data and documented configuration.
+13. Risks, Limitations, and Mitigations
+Risk / limitation	Impact	Mitigation
+Lack of verified financial-loss labels	Financial model may be unsupported	Use transparent synthetic scenarios; do not claim real-world loss prediction validation.
+Public datasets are from different contexts	Data cannot be joined directly	Define explicit schemas and mapping rules; keep separate model tasks separate.
+Synthetic control effectiveness	Optimization can look more certain than justified	Label assumptions, provide sensitivity analysis, and seek documented evidence.
+Correlated/overlapping controls	Risk reduction may be overstated	Model overlap or clearly disclose simplified independent-effect assumptions.
+Class imbalance in IDS data	Misleading accuracy	Report precision/recall, F1, PR-AUC, and confusion matrix as appropriate.
+Stale vulnerability data	Prioritization may be out of date	Store retrieval date and support refresh/import workflow.
+Misinterpretation of VaR/CVaR	Decision-makers may treat estimates as guarantees	Explain confidence level, horizon, distribution, and tail interpretation.
+Prototype scope creep	Delivery delay	Keep automated control deployment, live SIEM integrations, and enterprise auth out of version 1.
+
+14. Milestones and Deliverables
+Milestone	Deliverable	Definition of done
+M1 — Foundation	Running frontend, API, and database	Health check works and sample dashboard loads
+M2 — Data pipeline	Validated public and sample data import	Rows are normalized, source-tracked, and visible
+M3 — Risk engine	EAL and loss-distribution metrics	Unit tests pass and assumptions are documented
+M4 — ML experiment	Trained/evaluated model or documented rule-based fallback	Target, data, metrics, and limitations are reported
+M5 — Scenarios and optimizer	Working what-if and budget allocation	Outputs change with inputs and obey budget constraints
+M6 — Final prototype	Integrated app, report, demo dataset, documentation	End-to-end acceptance criteria are met
+
+14.1 Suggested schedule
+Week	Focus
+1	Requirements, repository, app skeleton, data schemas
+2	Data ingestion, validation, SQLite persistence
+3	Risk engine, EAL, simulation, VaR/CVaR tests
+4	ML experiment and model evaluation
+5	What-if scenario engine and optimizer
+6	Dashboard integration, testing, documentation, final demo
+
+The schedule is an indicative six-week student-project plan; adjust it for team size, coursework, and data availability.
+15. Future Enhancements
+Authenticated users and role-based access.
+PostgreSQL and multi-organization support.
+Scheduled NVD/KEV refresh with source change tracking.
+Connectors for SIEM, EDR, cloud security posture, and vulnerability scanners.
+Bayesian updates as new incident evidence arrives.
+More robust probabilistic frequency/severity models and uncertainty intervals.
+Sensitivity analysis for control-effectiveness assumptions.
+Multi-year ROI, discounting, and lifecycle costs.
+PDF report export, approval workflow, and audit trail.
+Production deployment with monitoring, backup, and security review.
+16. References and Source Links
+National Vulnerability Database (NVD): https://nvd.nist.gov/
+NVD general information / CVE FAQs: https://nvd.nist.gov/general/FAQ-Sections/CVE-FAQs
+CISA Known Exploited Vulnerabilities Catalog: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+Canadian Institute for Cybersecurity — CIC-IDS2017: https://www.unb.ca/cic/datasets/ids-2017.html
+FAIR Institute — Factor Analysis of Information Risk: https://www.fairinstitute.org/
+FastAPI documentation: https://fastapi.tiangolo.com/
+scikit-learn documentation: https://scikit-learn.org/
+PuLP documentation: https://coin-or.github.io/pulp/
+OR-Tools documentation: https://developers.google.com/optimization
+Next.js documentation: https://nextjs.org/docs
+17. Final Product Definition
+The prototype is complete when a user can import cybersecurity and business/control data, inspect prioritized findings, calculate documented financial risk metrics, run a what-if scenario, optimize a security-control portfolio under a budget, and review/export an explainable comparison. The system must clearly distinguish measured public data, user-supplied data, model predictions, and synthetic assumptions.
+END OF PRODUCT REQUIREMENTS DOCUMENT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PRD ADDENDUM — CRITICAL REQUIREMENTS
+Project: AI-Driven Cyber Risk Quantification & Investment Optimization
+Purpose: Clarify critical risk-modeling, machine-learning, control-effectiveness, and investment-optimization requirements.
+18. Risk Scenario Modeling
+The platform shall use a documented risk assessment pipeline to translate cybersecurity findings into financial risk estimates.
+The pipeline shall consist of:
+1.Identifying vulnerabilities, affected assets, relevant threats, and existing security controls.
+2.Defining attack or risk scenarios associated with the affected assets or business services.
+3.Estimating Loss Event Frequency (LEF) in incidents per year.
+4.Estimating Loss Magnitude (LM) in monetary loss per incident.
+5.Simulating annual losses using a documented frequency-severity model.
+6.Calculating Expected Annual Loss (EAL), Value at Risk (VaR), and Conditional Value at Risk (CVaR).
+7.Evaluating candidate security controls and calculating residual risk.
+8.Passing risk estimates and control costs to the investment optimization module.
+The platform shall distinguish vulnerability severity, incident probability, and financial loss. CVSS scores shall not be treated as direct estimates of incident probability or monetary loss.
+Each risk scenario shall have a unique identifier, affected asset or business service, scenario description, frequency assumption, loss assumption, and source or rationale. The implementation shall document how overlapping scenarios are handled to avoid double-counting losses.
+19. Security Control Effectiveness
+Each candidate security control shall be mapped to the risk scenarios it is expected to influence.
+For every control, the system shall maintain its name, cost, effectiveness assumption, affected scenarios, and supporting rationale or source where available.
+The risk engine shall explicitly define how a selected control changes the modeled risk. Depending on the control, this may involve reducing incident frequency, loss severity, or both.
+Control-effectiveness percentages shall be treated as configurable assumptions rather than universal values. The system shall not combine control-effectiveness percentages using an independence assumption unless justified and documented.
+After controls are selected, the platform shall recalculate residual risk using the same modeling methodology and time horizon as the baseline assessment.
+20. Investment Optimization Objective
+For the initial prototype, the optimizer shall minimize modeled residual Expected Annual Loss (EAL) subject to the user's budget and configured control constraints.
+Let (x_i) represent whether candidate control (i) is selected, (c_i) its comparable cost, and (B) the available budget.
+The budget constraint shall be:
+
+The optimization objective shall be:
+
+The optimizer shall respect mandatory-control, excluded-control, and dependency constraints where configured.
+The output shall include selected controls, total cost, remaining budget, baseline EAL, residual EAL, estimated EAL reduction, feasibility status, and the rationale for each recommendation. VaR and CVaR shall also be compared before and after optimization where calculated.
+The system shall not return a portfolio that exceeds the configured budget. If the constraints cannot be satisfied, it shall report the infeasibility clearly.
+CVaR-based optimization may be considered as a future extension. In the initial prototype, CVaR shall be used as a tail-risk metric for evaluating and comparing scenarios.
+21. Machine Learning Target and Evaluation
+Before training a machine-learning model, the team shall define and document one specific prediction target, its dataset, label source, input features, prediction unit, and evaluation method.
+Network-traffic classification and incident-occurrence prediction shall be treated as separate ML tasks. Neither shall automatically be interpreted as financial-loss prediction.
+The ML component shall be evaluated on held-out data using metrics appropriate to the selected task. For imbalanced classification, suitable metrics include precision, recall, F1-score, PR-AUC, and a confusion matrix.
+A baseline model shall be evaluated before adopting a more complex model such as XGBoost.
+The ML component shall remain separate from the financial risk engine. ML predictions may influence financial-risk calculations only through an explicitly documented and validated mapping. The platform shall not claim validated real-world incident probabilities or monetary-loss predictions without supporting data and evaluation.
+If suitable labelled data is unavailable, the system shall retain its documented rule-based risk assessment and financial simulation capabilities rather than presenting unvalidated ML predictions as reliable results.
+22. Financial Risk Calculation Consistency
+The platform shall use consistent financial units, time horizons, and documented modeling assumptions when comparing baseline and control-enabled scenarios.
+EAL shall be calculated as:
+
+
+
+where LEF is expected incident frequency per year and LM is average monetary loss per incident.
+VaR shall be calculated as the specified quantile of the simulated annual-loss distribution at a stated confidence level. CVaR shall be calculated using a documented estimator of expected losses in the corresponding upper tail.
+The system shall document the frequency and severity distributions, simulation count, confidence level, time horizon, and random seed where applicable.
+Control costs and estimated benefits shall use a consistent time horizon. ROI shall be labelled as an estimate, and the implementation shall handle zero-cost controls without performing undefined division.
+23. Critical Acceptance Criteria
+The prototype shall not be considered functionally complete until the following criteria are verified:
+1.EAL calculations match hand-calculated results for predefined test cases.
+2.VaR and CVaR match documented expected results for a deterministic test loss distribution.
+3.The system distinguishes vulnerability severity from incident probability and monetary loss.
+4.Enabling or disabling a control recalculates residual risk using the documented effectiveness assumptions.
+5.The optimizer returns a portfolio that satisfies the budget and configured constraints, or clearly explains why no feasible portfolio exists.
+6.Baseline and optimized scenarios use consistent time horizons and modeling assumptions.
+7.The ML component documents its target, dataset, evaluation metrics, and limitations, and does not present unvalidated predictions as financial-loss estimates.
+8.Synthetic assumptions, observed data, and model predictions are clearly distinguished in the displayed results.
+9.The same inputs, model/configuration version, assumptions, and random seed produce reproducible results within documented numerical tolerances.
+All acceptance criteria shall be verified through implementation and testing. Requirements listed in this addendum represent planned functionality and shall not be treated as completed work until evidence is available.
+24. Implementation Priority
+The team shall prioritize the following sequence:
+1.Finalize the risk scenario structure and frequency-severity assumptions.
+2.Implement and test EAL, annual-loss simulation, VaR, and CVaR.
+3.Define how security controls affect modeled incident frequency and loss severity.
+4.Implement and verify the budget-constrained optimizer.
+5.Define the ML prediction target and evaluate whether suitable labelled data is available.
+6.Integrate the dashboard and verify the complete risk-to-investment workflow.
+The priority shall be correctness, reproducibility, and explainability of the core risk-to-investment workflow before adding optional features or additional integrations.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
