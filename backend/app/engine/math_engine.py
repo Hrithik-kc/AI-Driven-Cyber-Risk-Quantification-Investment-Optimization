@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-import pulp
 
 
 # ---------------------------------------------------------------------------
@@ -88,112 +87,109 @@ def run_monte_carlo(
 # ---------------------------------------------------------------------------
 # Module D: Budget‑Constrained Control Optimization (0/1 Knapsack)
 # ---------------------------------------------------------------------------
+# Module D: Budget-Constrained Control Optimization (Residual EAL Minimization)
+# ---------------------------------------------------------------------------
+
+from backend.app.engine.optimizer.solve import optimize_control_portfolio
+
 
 def optimize_investments(
-    baseline_cvar: float,
-    controls: list[dict[str, Any]],
-    budget: float,
+    baseline_eal: float | None = None,
+    controls: list[dict[str, Any]] | None = None,
+    budget: float = 0.0,
+    *,
+    baseline_cvar: float | None = None,
+    baseline_var: float | None = None,
+    mandatory_controls: list[int | str] | set[str] | None = None,
+    excluded_controls: list[int | str] | set[str] | None = None,
+    dependencies: dict[str, list[str]] | list[tuple[str, str]] | None = None,
+    **kwargs: Any,
 ) -> dict[str, Any]:
-    """Select the optimal set of security controls that minimises residual
-    CVaR within a strict budget constraint using 0/1 Linear Programming.
+    """Select the optimal set of security controls that minimizes modeled
+    residual Expected Annual Loss (EAL) within budget and configured constraints.
 
     Parameters
     ----------
-    baseline_cvar : float
-        Current (pre‑mitigation) CVaR‑95 % in dollars.
+    baseline_eal : float, optional
+        Current baseline Expected Annual Loss ($). If omitted and ``baseline_cvar``
+        is provided, ``baseline_cvar`` is used as a fallback for compatibility.
     controls : list[dict]
-        Each dict must contain:
-        - ``id``            – unique identifier (str or int)
-        - ``name``          – human‑readable label
-        - ``cost``          – implementation cost ($)
-        - ``effectiveness`` – fractional risk reduction (0.0–1.0)
+        Candidate controls. Each dict must contain:
+        - ``id``            - unique identifier (str or int)
+        - ``name``          - human-readable label
+        - ``cost``          - implementation cost ($)
+        - ``effectiveness`` - fractional risk reduction (0.0-1.0) or ``eal_reduction``
     budget : float
         Maximum total spend ($).
+    baseline_cvar : float, optional
+        Current (pre-mitigation) CVaR-95% for tail-risk comparison.
+    baseline_var : float, optional
+        Current (pre-mitigation) VaR-95% for tail-risk comparison.
+    mandatory_controls : list or set, optional
+        IDs of controls that must be selected (x_i = 1).
+    excluded_controls : list or set, optional
+        IDs of controls that must not be selected (x_i = 0).
+    dependencies : dict or list, optional
+        Dependency relationships where child control requires parent control.
 
     Returns
     -------
     dict with keys:
-        ``status``           – solver status (e.g. "Optimal")
-        ``selected_controls``– list of chosen control dicts
-        ``total_cost``       – sum of selected control costs
-        ``residual_cvar``    – CVaR after applying selected controls
-        ``risk_reduction``   – dollars of CVaR removed
-        ``rosi``             – Return on Security Investment
+        ``status``                  - solver feasibility status ("Optimal", "Infeasible")
+        ``is_feasible``             - True if all constraints satisfied within budget
+        ``selected_controls``       - list of chosen control dicts with rationales
+        ``total_cost``              - sum of selected control costs ($)
+        ``remaining_budget``        - unallocated budget ($)
+        ``baseline_eal``            - pre-mitigation EAL ($)
+        ``residual_eal``            - post-mitigation EAL ($)
+        ``estimated_eal_reduction`` - EAL reduction achieved ($)
+        ``baseline_var``            - pre-mitigation VaR ($)
+        ``residual_var``            - post-mitigation VaR ($)
+        ``var_reduction``           - reduction in VaR ($)
+        ``baseline_cvar``           - pre-mitigation CVaR ($)
+        ``residual_cvar``           - post-mitigation CVaR ($)
+        ``cvar_reduction``          - reduction in CVaR ($)
+        ``rationale``               - recommendation rationale summary
+        ``infeasibility_reason``    - reason if constraints cannot be satisfied
+        ``risk_reduction``          - alias to estimated_eal_reduction
+        ``rosi``                    - Return on Security Investment
     """
-    if baseline_cvar < 0:
-        raise ValueError(f"baseline_cvar must be >= 0; got {baseline_cvar}")
-    if budget < 0:
-        raise ValueError(f"budget must be >= 0; got {budget}")
+    # Backward-compatibility fallback if baseline_cvar was passed positionally or as primary metric
+    if baseline_eal is None:
+        if baseline_cvar is not None:
+            baseline_eal = baseline_cvar
+        elif "baseline" in kwargs:
+            baseline_eal = float(kwargs["baseline"])
+        else:
+            baseline_eal = 0.0
 
-    # --- Build the LP model ---
-    prob = pulp.LpProblem("Cyber_Investment", pulp.LpMinimize)
+    if controls is None:
+        controls = []
 
-    # Binary decision variable for each control: 1 = selected, 0 = not
-    control_ids = [str(c["id"]) for c in controls]
-    control_vars = {
-        cid: prob.add_variable(name=f"Control_{cid}", cat="Binary")
-        for cid in control_ids
-    }
-
-    # Look‑up maps keyed by control id (as string)
-    cost_map = {str(c["id"]): c["cost"] for c in controls}
-    eff_map = {str(c["id"]): c["effectiveness"] for c in controls}
-
-    # Objective: minimise residual CVaR
-    #   residual = baseline_cvar − Σ (effectiveness_i × baseline_cvar × x_i)
-    prob += (
-        baseline_cvar
-        - pulp.lpSum(
-            eff_map[cid] * baseline_cvar * control_vars[cid] for cid in control_ids
-        ),
-        "Minimise_Residual_CVaR",
+    res = optimize_control_portfolio(
+        baseline_eal=float(baseline_eal),
+        controls=controls,
+        budget=float(budget),
+        mandatory_controls=mandatory_controls,
+        excluded_controls=excluded_controls,
+        dependencies=dependencies,
+        baseline_var=baseline_var,
+        baseline_cvar=baseline_cvar,
     )
 
-    # Budget constraint: Σ (cost_i × x_i) <= budget
-    prob += (
-        pulp.lpSum(cost_map[cid] * control_vars[cid] for cid in control_ids)
-        <= budget,
-        "Budget_Constraint",
-    )
+    total_cost = res["total_cost"]
+    eal_red = res["estimated_eal_reduction"]
 
-    # --- Solve (suppress console output) ---
-    solver = pulp.getSolver("HiGHS", msg=False)
-    solve_stats = prob.solve(solver)
-
-    status = solve_stats.status.name  # e.g. "Optimal", "Infeasible"
-
-    # --- Collect results ---
-    selected: list[dict[str, Any]] = []
-    total_cost = 0.0
-    total_effectiveness = 0.0
-
-    for ctrl in controls:
-        cid = str(ctrl["id"])
-        if control_vars[cid].varValue == 1:
-            selected.append(ctrl)
-            total_cost += ctrl["cost"]
-            total_effectiveness += ctrl["effectiveness"]
-
-    # Cap combined effectiveness at 1.0 (cannot reduce risk below zero)
-    total_effectiveness = min(total_effectiveness, 1.0)
-
-    risk_reduction = baseline_cvar * total_effectiveness
-    residual_cvar = baseline_cvar - risk_reduction
-
-    # ROSI = (Risk Reduction − Cost) / Cost
+    # ROSI = (Loss Reduction - Cost) / Cost
     if total_cost > 0:
-        rosi = (risk_reduction - total_cost) / total_cost
+        rosi = round((eal_red - total_cost) / total_cost, 4)
     else:
-        rosi = 0.0  # No spend → no return metric
+        rosi = 0.0
 
-    return {
-        "status": status,
-        "selected_controls": selected,
-        "total_cost": round(total_cost, 2),
-        "residual_cvar": round(residual_cvar, 2),
-        "risk_reduction": round(risk_reduction, 2),
-        "rosi": round(rosi, 4),
-    }
+    res["risk_reduction"] = eal_red
+    res["rosi"] = rosi
+
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +215,7 @@ if __name__ == "__main__":
 
     print()
     print("=" * 60)
-    print("  Investment Optimizer (0/1 Knapsack)")
+    print("  Investment Optimizer (EAL Minimization)")
     print("=" * 60)
 
     sample_controls = [
@@ -231,18 +227,25 @@ if __name__ == "__main__":
     ]
 
     opt_result = optimize_investments(
-        baseline_cvar=mc_result["cvar_95"],
+        baseline_eal=mc_result["eal"],
         controls=sample_controls,
         budget=40_000,
+        baseline_var=mc_result["var_95"],
+        baseline_cvar=mc_result["cvar_95"],
     )
 
     print(f"  Status          : {opt_result['status']}")
+    print(f"  Is Feasible     : {opt_result['is_feasible']}")
     print(f"  Budget          : $40,000")
-    print(f"  Baseline CVaR   : ${mc_result['cvar_95']:,.2f}")
-    print(f"  Residual CVaR   : ${opt_result['residual_cvar']:,.2f}")
-    print(f"  Risk Reduction  : ${opt_result['risk_reduction']:,.2f}")
+    print(f"  Baseline EAL    : ${opt_result['baseline_eal']:,.2f}")
+    print(f"  Residual EAL    : ${opt_result['residual_eal']:,.2f}")
+    print(f"  EAL Reduction   : ${opt_result['estimated_eal_reduction']:,.2f}")
     print(f"  Total Cost      : ${opt_result['total_cost']:,.2f}")
-    print(f"  ROSI            : {opt_result['rosi']:.2%}")
+    print(f"  Remaining Budget: ${opt_result['remaining_budget']:,.2f}")
+    if opt_result.get("residual_cvar") is not None:
+        print(f"  Baseline CVaR   : ${opt_result['baseline_cvar']:,.2f}")
+        print(f"  Residual CVaR   : ${opt_result['residual_cvar']:,.2f}")
     print(f"  Selected Controls:")
     for c in opt_result["selected_controls"]:
-        print(f"    - {c['name']} (${c['cost']:,}, eff={c['effectiveness']:.0%})")
+        print(f"    - {c['name']} (${c['cost']:,}, eff={c.get('effectiveness', 0):.0%}) -> {c.get('rationale')}")
+
