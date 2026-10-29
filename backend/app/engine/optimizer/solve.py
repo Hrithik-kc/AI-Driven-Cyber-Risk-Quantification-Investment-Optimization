@@ -24,6 +24,27 @@ from backend.app.engine.optimizer.constraints import validate_constraint_feasibi
 from backend.app.engine.optimizer.model import build_eal_optimization_model
 
 
+def _get_var_value(var: Any) -> float:
+    """Safely extract solved variable value across PuLP 2.x, 3.x, and 4.x."""
+    if var is None:
+        return 0.0
+    val = getattr(var, "varValue", None)
+    if val is not None:
+        return float(val)
+    if hasattr(var, "value"):
+        v = var.value() if callable(var.value) else var.value
+        if v is not None:
+            return float(v)
+    if pulp is not None:
+        try:
+            v = pulp.value(var)
+            if v is not None:
+                return float(v)
+        except Exception:
+            pass
+    return 0.0
+
+
 def _normalize_id_set(raw_ids: Any) -> set[str]:
     """Convert a collection or single ID into a set of string IDs."""
     if raw_ids is None:
@@ -212,15 +233,54 @@ def optimize_control_portfolio(
     )
 
     # Solve using CBC or available solver
-    try:
-        solver = pulp.PULP_CBC_CMD(msg=False)
-        prob.solve(solver)
-    except Exception:
-        prob.solve()
+    solve_res = None
+    for candidate in [
+        getattr(pulp, "HiGHS", None),
+        getattr(pulp, "PULP_CBC_CMD", None),
+        None,
+    ]:
+        try:
+            if candidate is not None:
+                solver = candidate(msg=False)
+                if hasattr(solver, "available") and not solver.available():
+                    continue
+                solve_res = prob.solve(solver)
+            else:
+                solve_res = prob.solve()
+            if solve_res is not None:
+                break
+        except Exception:
+            continue
 
-    status_name = pulp.LpStatus.get(prob.status, "Undefined")
+    if solve_res is None:
+        try:
+            solve_res = prob.solve()
+        except Exception as e:
+            return _infeasible_response(f"Solver error: {e}")
 
-    if status_name != "Optimal":
+    # Determine status across PuLP 2.x and PuLP 4.x
+    is_optimal = False
+    status_name = "Undefined"
+    if hasattr(solve_res, "status"):
+        # PuLP 4.x LpSolveStats (IntEnum status)
+        status_enum = solve_res.status
+        status_name = getattr(status_enum, "name", str(status_enum))
+        has_sol = getattr(solve_res, "has_solution", False)
+        is_optimal = (status_name == "Optimal" or int(status_enum) == 1 or has_sol)
+    elif isinstance(solve_res, int):
+        # PuLP 2.x returns int status
+        status_name = pulp.LpStatus.get(solve_res, "Undefined") if hasattr(pulp, "LpStatus") else "Optimal"
+        is_optimal = (status_name == "Optimal")
+    else:
+        prob_status = getattr(prob, "status", None)
+        if prob_status is not None and hasattr(pulp, "LpStatus"):
+            status_name = pulp.LpStatus.get(prob_status, "Undefined")
+            is_optimal = (status_name == "Optimal")
+        else:
+            is_optimal = True
+            status_name = "Optimal"
+
+    if not is_optimal:
         return _infeasible_response(
             f"Solver status '{status_name}': Constraints could not be satisfied within budget ${budget:,.2f}."
         )
@@ -234,13 +294,13 @@ def optimize_control_portfolio(
     required_as_dependency: set[str] = set()
     for child_id, parents in dep_map.items():
         child_var = control_vars.get(child_id)
-        if child_var and (child_var.varValue or 0.0) >= 0.5:
+        if child_var and _get_var_value(child_var) >= 0.5:
             required_as_dependency.update(parents)
 
     for ctrl in controls:
         cid = str(ctrl["id"])
         var = control_vars[cid]
-        if (var.varValue or 0.0) >= 0.5:
+        if _get_var_value(var) >= 0.5:
             # Build rationale for this selected control
             reasons: list[str] = []
             if cid in mandatory_ids:

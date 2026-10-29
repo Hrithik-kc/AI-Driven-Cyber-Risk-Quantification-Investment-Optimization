@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+# Ensure repository root is on sys.path so 'backend.app...' imports resolve
+_repo_root = Path(__file__).resolve().parent.parent.parent
+if str(_repo_root) not in sys.path:
+    sys.path.insert(0, str(_repo_root))
+
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -146,6 +154,22 @@ def _seed_controls_if_empty() -> None:
 # Endpoints
 # ---------------------------------------------------------------------------
 
+@app.get("/")
+def root():
+    """Health check & API index."""
+    return {
+        "status": "online",
+        "service": "Cyber Risk Quantification API",
+        "docs": "/docs",
+        "redoc": "/redoc",
+        "endpoints": [
+            "/api/assess",
+            "/api/optimize",
+            "/api/dashboard",
+        ],
+    }
+
+
 @app.post("/api/assess", response_model=AssessResponse)
 def assess_risk(req: AssessRequest, db: Session = Depends(get_db)):
     """Run Monte Carlo simulation and persist the result."""
@@ -201,18 +225,26 @@ def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
         for c in controls_db
     ]
 
-    result = optimize_investments(
-        baseline_eal=baseline_eal,
-        controls=controls_list,
-        budget=req.budget,
-        mandatory_controls=req.mandatory_controls,
-        excluded_controls=req.excluded_controls,
-        dependencies=req.dependencies,
-        baseline_var=baseline_var,
-        baseline_cvar=baseline_cvar,
-    )
-
-    return OptimizeResponse(**result)
+    try:
+        result = optimize_investments(
+            baseline_eal=baseline_eal,
+            controls=controls_list,
+            budget=req.budget,
+            mandatory_controls=req.mandatory_controls,
+            excluded_controls=req.excluded_controls,
+            dependencies=req.dependencies,
+            baseline_var=baseline_var,
+            baseline_cvar=baseline_cvar,
+        )
+        return OptimizeResponse(**result)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=500,
+            detail=f"Optimization failed: {type(e).__name__}: {str(e)}",
+        )
 
 
 @app.get("/api/dashboard", response_model=list[AssessmentOut])

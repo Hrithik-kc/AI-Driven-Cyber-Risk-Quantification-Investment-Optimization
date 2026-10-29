@@ -74,10 +74,17 @@ def build_eal_optimization_model(
     control_ids = [str(c["id"]) for c in controls]
 
     # Binary decision variables x_i in {0, 1}
-    control_vars: dict[str, pulp.LpVariable] = {
-        cid: pulp.LpVariable(name=f"Control_{cid}", cat="Binary")
-        for cid in control_ids
-    }
+    control_vars: dict[str, Any] = {}
+    for cid in control_ids:
+        var_name = f"Control_{cid}"
+        if hasattr(prob, "add_variable"):
+            # PuLP 3.0+ / 4.0+ (Rust core)
+            control_vars[cid] = prob.add_variable(var_name, cat="Binary")
+        elif hasattr(prob, "addVariable"):
+            # PuLP 2.x with addVariable
+            control_vars[cid] = prob.addVariable(pulp.LpVariable(var_name, cat=pulp.LpBinary))
+        else:
+            control_vars[cid] = pulp.LpVariable(var_name, cat=pulp.LpBinary)
 
     # Map costs and estimated EAL reductions
     cost_map: dict[str, float] = {}
