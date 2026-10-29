@@ -156,7 +156,7 @@ def _classify_risk_level(lef: float) -> str:
         return "Critical"
     elif lef >= 0.40:
         return "High"
-    elif lef >= 0.20:
+    elif lef >= 0.25:
         return "Medium"
     else:
         return "Low"

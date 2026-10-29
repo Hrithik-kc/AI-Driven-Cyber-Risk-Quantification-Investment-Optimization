@@ -24,6 +24,76 @@ from backend.app.engine.optimizer.constraints import validate_constraint_feasibi
 from backend.app.engine.optimizer.model import build_eal_optimization_model
 
 
+def _solve_with_scipy(
+    controls: list[dict[str, Any]],
+    budget: float,
+    cost_map: dict[str, float],
+    eal_reduction_map: dict[str, float],
+    mandatory_ids: set[str],
+    excluded_ids: set[str],
+    dep_map: dict[str, list[str]],
+) -> dict[str, float] | None:
+    """Fallback MILP solver using scipy.optimize.milp when external PuLP solver binaries are absent."""
+    try:
+        import numpy as np
+        from scipy.optimize import milp, LinearConstraint, Bounds
+    except ImportError:
+        return None
+
+    cids = [str(c["id"]) for c in controls]
+    n = len(cids)
+    if n == 0:
+        return {}
+
+    id_to_idx = {cid: i for i, cid in enumerate(cids)}
+
+    # Objective: maximize reduction => minimize negative reduction
+    c = np.array([-eal_reduction_map.get(cid, 0.0) for cid in cids], dtype=float)
+
+    # 1. Budget constraint: sum(cost_i * x_i) <= budget
+    A_rows = [[cost_map.get(cid, 0.0) for cid in cids]]
+    b_l = [-np.inf]
+    b_u = [float(budget)]
+
+    # 2. Dependency constraints: x_child - x_parent <= 0
+    for child, parents in dep_map.items():
+        if child not in id_to_idx:
+            continue
+        c_idx = id_to_idx[child]
+        for parent in parents:
+            if parent not in id_to_idx:
+                continue
+            p_idx = id_to_idx[parent]
+            dep_row = [0.0] * n
+            dep_row[c_idx] = 1.0
+            dep_row[p_idx] = -1.0
+            A_rows.append(dep_row)
+            b_l.append(-np.inf)
+            b_u.append(0.0)
+
+    # Variable bounds: x_i in [0, 1]
+    lb = np.zeros(n, dtype=float)
+    ub = np.ones(n, dtype=float)
+
+    for cid in mandatory_ids:
+        if cid in id_to_idx:
+            lb[id_to_idx[cid]] = 1.0
+
+    for cid in excluded_ids:
+        if cid in id_to_idx:
+            ub[id_to_idx[cid]] = 0.0
+
+    constraints = LinearConstraint(np.array(A_rows), np.array(b_l), np.array(b_u))
+    bounds = Bounds(lb, ub)
+    integrality = np.ones(n)
+
+    res = milp(c=c, constraints=constraints, bounds=bounds, integrality=integrality)
+    if not res.success or res.x is None:
+        return None
+
+    return {cid: float(res.x[i]) for i, cid in enumerate(cids)}
+
+
 def _get_var_value(var: Any) -> float:
     """Safely extract solved variable value across PuLP 2.x, 3.x, and 4.x."""
     if var is None:
@@ -163,6 +233,10 @@ def optimize_control_portfolio(
     dep_map = _normalize_dependencies(dependencies, controls)
 
     cost_map = {str(c["id"]): float(c.get("cost", 0.0)) for c in controls}
+    eal_reduction_map = {
+        str(c["id"]): float(c.get("eal_reduction", c.get("effectiveness", 0.0) * baseline_eal))
+        for c in controls
+    }
 
     # Helper for building empty/infeasible responses
     def _infeasible_response(reason: str) -> dict[str, Any]:
@@ -217,70 +291,72 @@ def optimize_control_portfolio(
             "infeasibility_reason": None,
         }
 
-    if pulp is None:
-        return _infeasible_response(
-            "The 'pulp' package is not installed. Please run: pip install -r backend/requirements.txt"
+    # Solve using CBC / HiGHS via PuLP if available, falling back to SciPy MILP
+    var_values: dict[str, float] | None = None
+    status_name = "Optimal"
+
+    if pulp is not None:
+        try:
+            prob, control_vars, cost_map, eal_reduction_map = build_eal_optimization_model(
+                baseline_eal=baseline_eal,
+                controls=controls,
+                budget=budget,
+                mandatory_ids=mandatory_ids,
+                excluded_ids=excluded_ids,
+                dependencies=dep_map,
+            )
+            solve_res = None
+            for candidate in [
+                getattr(pulp, "HiGHS", None),
+                getattr(pulp, "PULP_CBC_CMD", None),
+                None,
+            ]:
+                try:
+                    if candidate is not None:
+                        solver = candidate(msg=False)
+                        if hasattr(solver, "available") and not solver.available():
+                            continue
+                        solve_res = prob.solve(solver)
+                    else:
+                        solve_res = prob.solve()
+                    if solve_res is not None:
+                        break
+                except Exception:
+                    continue
+
+            is_optimal = False
+            if hasattr(solve_res, "status"):
+                status_enum = solve_res.status
+                status_name = getattr(status_enum, "name", str(status_enum))
+                has_sol = getattr(solve_res, "has_solution", False)
+                is_optimal = (status_name == "Optimal" or int(status_enum) == 1 or has_sol)
+            elif isinstance(solve_res, int):
+                status_name = pulp.LpStatus.get(solve_res, "Undefined") if hasattr(pulp, "LpStatus") else "Optimal"
+                is_optimal = (status_name == "Optimal")
+            elif prob is not None:
+                prob_status = getattr(prob, "status", None)
+                if prob_status is not None and hasattr(pulp, "LpStatus"):
+                    status_name = pulp.LpStatus.get(prob_status, "Undefined")
+                    is_optimal = (status_name == "Optimal")
+
+            if is_optimal and control_vars:
+                var_values = {cid: _get_var_value(control_vars[cid]) for cid in control_vars}
+        except Exception:
+            var_values = None
+
+    # Fallback to SciPy MILP solver if PuLP did not produce an optimal solution
+    if var_values is None:
+        var_values = _solve_with_scipy(
+            controls=controls,
+            budget=budget,
+            cost_map=cost_map,
+            eal_reduction_map=eal_reduction_map,
+            mandatory_ids=mandatory_ids,
+            excluded_ids=excluded_ids,
+            dep_map=dep_map,
         )
 
-    # Build optimization model
-    prob, control_vars, cost_map, eal_reduction_map = build_eal_optimization_model(
-        baseline_eal=baseline_eal,
-        controls=controls,
-        budget=budget,
-        mandatory_ids=mandatory_ids,
-        excluded_ids=excluded_ids,
-        dependencies=dep_map,
-    )
-
-    # Solve using CBC or available solver
-    solve_res = None
-    for candidate in [
-        getattr(pulp, "HiGHS", None),
-        getattr(pulp, "PULP_CBC_CMD", None),
-        None,
-    ]:
-        try:
-            if candidate is not None:
-                solver = candidate(msg=False)
-                if hasattr(solver, "available") and not solver.available():
-                    continue
-                solve_res = prob.solve(solver)
-            else:
-                solve_res = prob.solve()
-            if solve_res is not None:
-                break
-        except Exception:
-            continue
-
-    if solve_res is None:
-        try:
-            solve_res = prob.solve()
-        except Exception as e:
-            return _infeasible_response(f"Solver error: {e}")
-
-    # Determine status across PuLP 2.x and PuLP 4.x
-    is_optimal = False
-    status_name = "Undefined"
-    if hasattr(solve_res, "status"):
-        # PuLP 4.x LpSolveStats (IntEnum status)
-        status_enum = solve_res.status
-        status_name = getattr(status_enum, "name", str(status_enum))
-        has_sol = getattr(solve_res, "has_solution", False)
-        is_optimal = (status_name == "Optimal" or int(status_enum) == 1 or has_sol)
-    elif isinstance(solve_res, int):
-        # PuLP 2.x returns int status
-        status_name = pulp.LpStatus.get(solve_res, "Undefined") if hasattr(pulp, "LpStatus") else "Optimal"
-        is_optimal = (status_name == "Optimal")
-    else:
-        prob_status = getattr(prob, "status", None)
-        if prob_status is not None and hasattr(pulp, "LpStatus"):
-            status_name = pulp.LpStatus.get(prob_status, "Undefined")
-            is_optimal = (status_name == "Optimal")
-        else:
-            is_optimal = True
-            status_name = "Optimal"
-
-    if not is_optimal:
+    if var_values is None:
         return _infeasible_response(
             f"Solver status '{status_name}': Constraints could not be satisfied within budget ${budget:,.2f}."
         )
@@ -293,14 +369,12 @@ def optimize_control_portfolio(
     # Determine which controls act as prerequisites for others
     required_as_dependency: set[str] = set()
     for child_id, parents in dep_map.items():
-        child_var = control_vars.get(child_id)
-        if child_var and _get_var_value(child_var) >= 0.5:
+        if var_values.get(child_id, 0.0) >= 0.5:
             required_as_dependency.update(parents)
 
     for ctrl in controls:
         cid = str(ctrl["id"])
-        var = control_vars[cid]
-        if _get_var_value(var) >= 0.5:
+        if var_values.get(cid, 0.0) >= 0.5:
             # Build rationale for this selected control
             reasons: list[str] = []
             if cid in mandatory_ids:
