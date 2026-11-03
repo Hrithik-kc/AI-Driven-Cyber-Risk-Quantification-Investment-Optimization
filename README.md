@@ -1,4 +1,4 @@
-# Cyber Risk Quantification & Investment Optimization
+ # Cyber Risk Quantification & Investment Optimization
 
 Prototype per PRD v2.1. See `AGENTS.md` for structure and `docs/specs/` for requirements.
 

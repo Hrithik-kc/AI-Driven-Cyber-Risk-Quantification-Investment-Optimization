@@ -23,6 +23,7 @@ from backend.app.models import Assessment, Control
 from backend.app.engine.math_engine import run_monte_carlo, optimize_investments
 from backend.app.api.routes.risk import router as ml_router
 from backend.app.api.routes.reports import router as reports_router
+from backend.app.api.routes.data_upload import router as data_upload_router
 
 
 # ---------------------------------------------------------------------------
@@ -129,6 +130,7 @@ app.add_middleware(
 
 app.include_router(ml_router)
 app.include_router(reports_router)
+app.include_router(data_upload_router)
 
 
 # ---------------------------------------------------------------------------

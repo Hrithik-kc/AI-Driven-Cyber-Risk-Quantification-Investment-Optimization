@@ -1,0 +1,2 @@
+  asset_id  ,  asset_type  ,  criticality  ,  asset_value_inr  ,  internet_exposed  ,  source  ,  source_date  
+  AST-WS-1  ,  SERVER  ,  CRITICAL  ,  1500000  ,  YES  ,  TrimSource  ,  2026-10-15 10:00:00  

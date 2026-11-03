@@ -1,0 +1,4 @@
+asset_id,asset_type,criticality,asset_value_inr,internet_exposed,source,source_date
+AST-001,server,High,1000000,true,Test,2026-10-15T10:00:00Z
+AST-001,database,Critical,2000000,false,Test,2026-10-15T10:00:00Z
+

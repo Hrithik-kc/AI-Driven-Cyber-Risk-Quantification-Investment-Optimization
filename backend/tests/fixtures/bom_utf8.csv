@@ -1,0 +1,2 @@
+﻿﻿asset_id,asset_type,criticality,asset_value_inr,internet_exposed,source,source_date
+AST-BOM-1,server,High,2500000,true,BomSource,2026-10-15T10:00:00Z
