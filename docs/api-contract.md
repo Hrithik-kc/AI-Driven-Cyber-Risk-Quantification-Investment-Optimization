@@ -49,6 +49,50 @@ Returns detailed provenance, raw file storage path, and validation statistics fo
 - `POST /api/optimize`: Budget-constrained 0/1 integer linear programming control optimization.
 - `GET /api/dashboard`: Historical assessment runs for charting.
 
+## Stress Testing Suite (FR-27)
+- `POST /api/stress-tests/run` (and aliases `POST /api/scenarios/simulate`, `POST /scenarios/simulate`):
+  Evaluates adverse cyber risk conditions across 5 standard scenarios (Increased Threat Frequency [2x], Reduced Control Effectiveness [50%], Increased Loss Severity [1.5x], Combined Stress, and Control Failure) or custom parameterizations.
+  - **Request:**
+    ```json
+    {
+      "assessment_id": 1,
+      "lef": 0.35,
+      "lm_mean": 50000.0,
+      "lm_std": 1.0,
+      "controls": [{"id": 1, "name": "WAF", "effectiveness": 0.30}],
+      "scenarios": [
+        {"scenario_type": "increased_threat_frequency", "frequency_multiplier": 2.0}
+      ],
+      "iterations": 10000,
+      "seed": 42
+    }
+    ```
+  - **Response:**
+    ```json
+    {
+      "baseline_metrics": {"eal": 15000.0, "var_95": 60000.0, "cvar_95": 85000.0},
+      "scenarios": [
+        {
+          "scenario_type": "increased_threat_frequency",
+          "name": "Increased Threat Frequency",
+          "description": "...",
+          "applied_parameters": {"frequency_multiplier": 2.0},
+          "stressed_metrics": {"eal": 30000.0, "var_95": 115000.0, "cvar_95": 160000.0},
+          "absolute_changes": {"delta_eal": 15000.0, "delta_var_95": 55000.0, "delta_cvar_95": 75000.0},
+          "percentage_changes": {"pct_change_eal": 100.0, "pct_change_var_95": 91.67, "pct_change_cvar_95": 88.24},
+          "warnings": []
+        }
+      ],
+      "summary": {
+        "baseline_eal": 15000.0,
+        "worst_case_scenario": {"scenario_type": "increased_threat_frequency", "delta_eal": 15000.0},
+        "max_eal_increase": 15000.0,
+        "total_scenarios_evaluated": 1
+      },
+      "warnings": []
+    }
+    ```
+
 ## ML & Explainability (FR-08, FR-09)
 - `POST /api/ml/predict`: Single vulnerability Loss Event Frequency (LEF) inference.
 - `POST /api/ml/predict-batch`: Batch vulnerability risk prediction.

@@ -21,3 +21,4 @@
 | FR-18 | Export | implemented | backend/app/services/report_service.py, backend/app/api/routes/reports.py | backend/tests/unit/services/test_report_service.py, backend/tests/api/test_report_api.py |
 | FR-19 | Error handling | implemented | backend/app/ingestion/validators.py, backend/app/main.py, backend/app/engine/optimizer/constraints.py | backend/tests/api/test_data_upload.py, backend/tests/unit/ingestion/ |
 | FR-20 | Methodology page | missing | docs/specs/, docs/methodology/ | |
+| FR-27 | Stress testing suite | implemented | backend/app/engine/stress.py, backend/app/services/stress_testing_service.py, backend/app/api/routes/stress_tests.py, backend/app/schemas/stress.py | backend/tests/unit/engine/test_stress.py (15/15 passed), backend/tests/unit/services/test_stress_testing_service.py (7/7 passed), backend/tests/api/test_stress_api.py (11/11 passed) |
