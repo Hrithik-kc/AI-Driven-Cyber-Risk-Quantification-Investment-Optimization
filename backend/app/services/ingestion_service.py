@@ -20,11 +20,17 @@ from backend.app.models import (
     AssetRecord,
     VulnerabilityRecord,
     IncidentAssumptionRecord,
+    BusinessServiceRecord,
+    DowntimeAssumptionRecord,
+    FrameworkMappingRecord,
 )
 from backend.app.ingestion.schemas.base import ValidationIssue
 from backend.app.ingestion.schemas.assets import AssetSchema
 from backend.app.ingestion.schemas.vulnerabilities import VulnerabilitySchema
 from backend.app.ingestion.schemas.incident_assumptions import IncidentAssumptionSchema
+from backend.app.ingestion.schemas.business_services import BusinessServiceSchema
+from backend.app.ingestion.schemas.downtime_assumptions import DowntimeAssumptionSchema
+from backend.app.ingestion.schemas.framework_mappings import FrameworkMappingSchema
 from backend.app.ingestion.validators import (
     validate_file_metadata,
     validate_file_bytes,
@@ -45,12 +51,18 @@ SCHEMAS: dict[str, Any] = {
     "assets": AssetSchema(),
     "vulnerabilities": VulnerabilitySchema(),
     "incident_assumptions": IncidentAssumptionSchema(),
+    "business_services": BusinessServiceSchema(),
+    "downtime_assumptions": DowntimeAssumptionSchema(),
+    "framework_mappings": FrameworkMappingSchema(),
 }
 
 KEY_FIELDS: dict[str, list[str]] = {
     "assets": ["asset_id"],
     "vulnerabilities": ["cve_id", "asset_id"],
     "incident_assumptions": ["scenario_id"],
+    "business_services": ["service_id"],
+    "downtime_assumptions": ["scenario_id"],
+    "framework_mappings": ["mapping_id"],
 }
 
 
@@ -487,6 +499,12 @@ def _persist_and_respond(
                 db.query(VulnerabilityRecord).filter(VulnerabilityRecord.dataset_id == previous_ds.id).update({"is_current": False})
             elif dataset_type == "incident_assumptions":
                 db.query(IncidentAssumptionRecord).filter(IncidentAssumptionRecord.dataset_id == previous_ds.id).update({"is_current": False})
+            elif dataset_type == "business_services":
+                db.query(BusinessServiceRecord).filter(BusinessServiceRecord.dataset_id == previous_ds.id).update({"is_current": False})
+            elif dataset_type == "downtime_assumptions":
+                db.query(DowntimeAssumptionRecord).filter(DowntimeAssumptionRecord.dataset_id == previous_ds.id).update({"is_current": False})
+            elif dataset_type == "framework_mappings":
+                db.query(FrameworkMappingRecord).filter(FrameworkMappingRecord.dataset_id == previous_ds.id).update({"is_current": False})
 
         # Insert accepted records
         if dataset_type == "assets":
@@ -531,6 +549,63 @@ def _persist_and_respond(
                         event_frequency_per_year=row["event_frequency_per_year"],
                         loss_magnitude_inr=row["loss_magnitude_inr"],
                         source_or_rationale=row["source_or_rationale"],
+                        source=row.get("source") or source_name,
+                        source_date=row.get("source_date"),
+                        data_label=data_label,
+                        dataset_id=dataset_record.id,
+                        is_current=True,
+                    )
+                )
+        elif dataset_type == "business_services":
+            for row in accepted_records:
+                db.add(
+                    BusinessServiceRecord(
+                        service_id=row["service_id"],
+                        name=row["name"],
+                        criticality=row["criticality"],
+                        owner=row.get("owner"),
+                        dependencies=row.get("dependencies"),
+                        source=row.get("source") or source_name,
+                        source_date=row["source_date"],
+                        data_label=data_label,
+                        dataset_id=dataset_record.id,
+                        is_current=True,
+                    )
+                )
+        elif dataset_type == "downtime_assumptions":
+            for row in accepted_records:
+                db.add(
+                    DowntimeAssumptionRecord(
+                        scenario_id=row["scenario_id"],
+                        service_id=row.get("service_id"),
+                        asset_id=row.get("asset_id"),
+                        outage_duration_hours=row["outage_duration_hours"],
+                        downtime_cost_per_hour_inr=row["downtime_cost_per_hour_inr"],
+                        included_cost_categories=row.get("included_cost_categories"),
+                        already_in_loss_magnitude=row.get("already_in_loss_magnitude", False),
+                        direct_loss_inr=row.get("direct_loss_inr", 0.0),
+                        source=row.get("source") or source_name,
+                        source_date=row.get("source_date"),
+                        data_label=data_label,
+                        dataset_id=dataset_record.id,
+                        is_current=True,
+                    )
+                )
+        elif dataset_type == "framework_mappings":
+            for row in accepted_records:
+                db.add(
+                    FrameworkMappingRecord(
+                        mapping_id=row["mapping_id"],
+                        framework_id=row.get("framework_id", "NIST_CSF_2_0"),
+                        framework_control_or_outcome=row["framework_control_or_outcome"],
+                        function_id=row["function_id"],
+                        category_id=row["category_id"],
+                        subcategory_id=row.get("subcategory_id"),
+                        control_id=row["control_id"],
+                        evidence_ref=row.get("evidence_ref"),
+                        mapping_rationale=row["mapping_rationale"],
+                        review_status=row["review_status"],
+                        implementation_status=row["implementation_status"],
                         source=row.get("source") or source_name,
                         source_date=row.get("source_date"),
                         data_label=data_label,

@@ -25,6 +25,9 @@ from backend.app.api.routes.risk import router as ml_router
 from backend.app.api.routes.reports import router as reports_router
 from backend.app.api.routes.data_upload import router as data_upload_router
 from backend.app.api.routes.stress_tests import router as stress_router
+from backend.app.api.routes.business_impact import router as business_impact_router
+from backend.app.api.routes.recommendations import router as recommendations_router
+from backend.app.api.routes.framework import router as framework_router
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +136,9 @@ app.include_router(ml_router)
 app.include_router(reports_router)
 app.include_router(data_upload_router)
 app.include_router(stress_router)
+app.include_router(business_impact_router)
+app.include_router(recommendations_router)
+app.include_router(framework_router)
 
 
 # ---------------------------------------------------------------------------
@@ -140,11 +146,18 @@ app.include_router(stress_router)
 # ---------------------------------------------------------------------------
 
 def _seed_controls_if_empty() -> None:
-    """Insert default controls if the table is empty."""
+    """Insert default controls, services, downtime assumptions, and framework mappings if empty."""
     from backend.app.database import SessionLocal
+    from backend.app.models import (
+        BusinessServiceRecord,
+        DowntimeAssumptionRecord,
+        FrameworkMappingRecord,
+    )
+    from datetime import datetime, timezone
 
     db = SessionLocal()
     try:
+        now = datetime.now(timezone.utc)
         if db.query(Control).count() == 0:
             defaults = [
                 Control(name="WAF", cost=15_000, effectiveness=0.30),
@@ -154,6 +167,195 @@ def _seed_controls_if_empty() -> None:
                 Control(name="Security Awareness Training", cost=5_000, effectiveness=0.10),
             ]
             db.add_all(defaults)
+            db.commit()
+
+        if db.query(BusinessServiceRecord).count() == 0:
+            services = [
+                BusinessServiceRecord(
+                    service_id="SRV-PAYMENT",
+                    name="Payment Processing Service",
+                    criticality="Critical",
+                    owner="FinOps",
+                    dependencies="SRV-CORE-DB;SRV-AUTH",
+                    source="ServiceCatalog",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                BusinessServiceRecord(
+                    service_id="SRV-CORE-DB",
+                    name="Core Transaction Database",
+                    criticality="Critical",
+                    owner="DataTeam",
+                    dependencies=None,
+                    source="ServiceCatalog",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                BusinessServiceRecord(
+                    service_id="SRV-PORTAL",
+                    name="Customer Web Portal",
+                    criticality="High",
+                    owner="WebEngineering",
+                    dependencies="SRV-PAYMENT;SRV-AUTH",
+                    source="ServiceCatalog",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                BusinessServiceRecord(
+                    service_id="SRV-AUTH",
+                    name="Identity & Authentication Authority",
+                    criticality="Critical",
+                    owner="CloudInfra",
+                    dependencies="SRV-CORE-DB",
+                    source="ServiceCatalog",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+            ]
+            db.add_all(services)
+            db.commit()
+
+        if db.query(DowntimeAssumptionRecord).count() == 0:
+            downtime = [
+                DowntimeAssumptionRecord(
+                    scenario_id="SCN-RANSOMWARE-01",
+                    service_id="SRV-PAYMENT",
+                    asset_id="AST-101",
+                    outage_duration_hours=24.0,
+                    downtime_cost_per_hour_inr=250000.0,
+                    included_cost_categories="lost_revenue;productivity_loss",
+                    already_in_loss_magnitude=False,
+                    direct_loss_inr=1500000.0,
+                    source="BusinessImpactAnalysis",
+                    source_date=now,
+                    data_label="user_provided",
+                    is_current=True,
+                ),
+                DowntimeAssumptionRecord(
+                    scenario_id="SCN-CORE-DB-DOWN",
+                    service_id="SRV-CORE-DB",
+                    asset_id="AST-102",
+                    outage_duration_hours=48.0,
+                    downtime_cost_per_hour_inr=400000.0,
+                    included_cost_categories="lost_revenue;data_restoration",
+                    already_in_loss_magnitude=False,
+                    direct_loss_inr=3000000.0,
+                    source="BusinessImpactAnalysis",
+                    source_date=now,
+                    data_label="user_provided",
+                    is_current=True,
+                ),
+                DowntimeAssumptionRecord(
+                    scenario_id="SCN-DDOS-01",
+                    service_id="SRV-PORTAL",
+                    asset_id="AST-103",
+                    outage_duration_hours=12.0,
+                    downtime_cost_per_hour_inr=120000.0,
+                    included_cost_categories="lost_sales;brand_reputation",
+                    already_in_loss_magnitude=True,
+                    direct_loss_inr=200000.0,
+                    source="IncidentAssumptionsBIA",
+                    source_date=now,
+                    data_label="user_provided",
+                    is_current=True,
+                ),
+            ]
+            db.add_all(downtime)
+            db.commit()
+
+        if db.query(FrameworkMappingRecord).count() == 0:
+            mappings = [
+                FrameworkMappingRecord(
+                    mapping_id="MAP-001",
+                    framework_id="NIST_CSF_2_0",
+                    framework_control_or_outcome="PR.IR-01",
+                    function_id="PR",
+                    category_id="PR.IR",
+                    subcategory_id="PR.IR-01",
+                    control_id="1",
+                    evidence_ref="EVID-WAF-01",
+                    mapping_rationale="WAF protects communication network environments",
+                    review_status="mapped",
+                    implementation_status="implemented",
+                    source="InitialSeed",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                FrameworkMappingRecord(
+                    mapping_id="MAP-002",
+                    framework_id="NIST_CSF_2_0",
+                    framework_control_or_outcome="DE.CM-09",
+                    function_id="DE",
+                    category_id="DE.CM",
+                    subcategory_id="DE.CM-09",
+                    control_id="2",
+                    evidence_ref="EVID-EDR-01",
+                    mapping_rationale="EDR monitors computing hardware and software platforms",
+                    review_status="mapped",
+                    implementation_status="implemented",
+                    source="InitialSeed",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                FrameworkMappingRecord(
+                    mapping_id="MAP-003",
+                    framework_id="NIST_CSF_2_0",
+                    framework_control_or_outcome="PR.AA-03",
+                    function_id="PR",
+                    category_id="PR.AA",
+                    subcategory_id="PR.AA-03",
+                    control_id="3",
+                    evidence_ref="EVID-MFA-01",
+                    mapping_rationale="MFA authenticates users and devices",
+                    review_status="mapped",
+                    implementation_status="implemented",
+                    source="InitialSeed",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                FrameworkMappingRecord(
+                    mapping_id="MAP-004",
+                    framework_id="NIST_CSF_2_0",
+                    framework_control_or_outcome="PR.PS-02",
+                    function_id="PR",
+                    category_id="PR.PS",
+                    subcategory_id="PR.PS-02",
+                    control_id="4",
+                    evidence_ref="EVID-PATCH-01",
+                    mapping_rationale="Patch management maintains and updates software",
+                    review_status="mapped",
+                    implementation_status="implemented",
+                    source="InitialSeed",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+                FrameworkMappingRecord(
+                    mapping_id="MAP-005",
+                    framework_id="NIST_CSF_2_0",
+                    framework_control_or_outcome="PR.AT-01",
+                    function_id="PR",
+                    category_id="PR.AT",
+                    subcategory_id="PR.AT-01",
+                    control_id="5",
+                    evidence_ref="EVID-TRAIN-01",
+                    mapping_rationale="Security awareness training provided to personnel",
+                    review_status="mapped",
+                    implementation_status="implemented",
+                    source="InitialSeed",
+                    source_date=now,
+                    data_label="observed",
+                    is_current=True,
+                ),
+            ]
+            db.add_all(mappings)
             db.commit()
     finally:
         db.close()
@@ -179,6 +381,16 @@ def root():
             "/api/ml/predict-batch",
             "/api/ml/model-info",
             "/api/stress-tests/run",
+            "/api/business-impact/calculate",
+            "/api/business-impact/services",
+            "/api/business-impact/summary",
+            "/api/recommendations/generate",
+            "/api/recommendations",
+            "/api/framework/nist-csf-2",
+            "/api/framework/mappings",
+            "/api/framework/coverage",
+            "/api/framework/gaps",
+            "/api/framework/summary",
         ],
     }
 

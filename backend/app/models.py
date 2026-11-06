@@ -1,4 +1,6 @@
-"""ORM models — Assessment, Control, Dataset, Asset, Vulnerability, and IncidentAssumption tables."""
+"""ORM models — Assessment, Control, Dataset, Asset, Vulnerability, IncidentAssumption,
+BusinessService, DowntimeAssumption, Recommendation, and FrameworkMapping tables.
+"""
 
 from __future__ import annotations
 
@@ -135,4 +137,93 @@ class IncidentAssumptionRecord(Base):
     source_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     data_label: Mapped[str] = mapped_column(String(30), nullable=False)
     dataset_id: Mapped[int] = mapped_column(Integer, ForeignKey("datasets.id"), nullable=False, index=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+
+class BusinessServiceRecord(Base):
+    """Normalized organizational business service record (FR-25, Section 5.6)."""
+
+    __tablename__ = "business_services"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    service_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    criticality: Mapped[str] = mapped_column(String(30), nullable=False)
+    owner: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    dependencies: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    data_label: Mapped[str] = mapped_column(String(30), nullable=False)
+    dataset_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("datasets.id"), nullable=True, index=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+
+class DowntimeAssumptionRecord(Base):
+    """Operational downtime assumptions and business disruption cost (FR-25)."""
+
+    __tablename__ = "downtime_assumptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scenario_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    service_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    asset_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    outage_duration_hours: Mapped[float] = mapped_column(Float, nullable=False)
+    downtime_cost_per_hour_inr: Mapped[float] = mapped_column(Float, nullable=False)
+    included_cost_categories: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    already_in_loss_magnitude: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    direct_loss_inr: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    source: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    data_label: Mapped[str] = mapped_column(String(30), nullable=False)
+    dataset_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("datasets.id"), nullable=True, index=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+
+class RecommendationRecord(Base):
+    """Actionable remediation recommendation (FR-28, Section 5.9)."""
+
+    __tablename__ = "recommendations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    recommendation_id: Mapped[str] = mapped_column(String(150), nullable=False, unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    action_type: Mapped[str] = mapped_column(String(50), nullable=False)  # patching | control_investment | exposure_reduction | configuration
+    priority: Mapped[str] = mapped_column(String(30), nullable=False)  # Critical | High | Medium | Low
+    priority_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    target_cve_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
+    target_asset_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    target_service_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    target_control_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    estimated_cost: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    estimated_risk_reduction: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    execution_status: Mapped[str] = mapped_column(String(30), default="recommended", nullable=False)  # recommended | in_progress | completed | accepted_risk
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    assessment_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("assessments.id"), nullable=True)
+
+
+class FrameworkMappingRecord(Base):
+    """Security control to NIST CSF 2.0 outcome mapping (FR-31, Section 5.11)."""
+
+    __tablename__ = "framework_mappings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mapping_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    framework_id: Mapped[str] = mapped_column(String(50), default="NIST_CSF_2_0", nullable=False)
+    framework_control_or_outcome: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    function_id: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # GV | ID | PR | DE | RS | RC
+    category_id: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    subcategory_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    control_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    evidence_ref: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    mapping_rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), default="review_required", nullable=False)  # mapped | unmapped | evidence_missing | review_required
+    implementation_status: Mapped[str] = mapped_column(String(30), default="planned", nullable=False)  # implemented | in_progress | planned | not_implemented
+    source: Mapped[str] = mapped_column(String(100), default="SystemMapping", nullable=False)
+    source_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    data_label: Mapped[str] = mapped_column(String(30), default="observed", nullable=False)
+    dataset_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("datasets.id"), nullable=True, index=True)
     is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
