@@ -28,6 +28,11 @@ from backend.app.api.routes.stress_tests import router as stress_router
 from backend.app.api.routes.business_impact import router as business_impact_router
 from backend.app.api.routes.recommendations import router as recommendations_router
 from backend.app.api.routes.framework import router as framework_router
+from backend.app.api.routes.maturity import router as maturity_router
+from backend.app.api.routes.dashboard import router as dashboard_router
+from backend.app.api.routes.methodology import router as methodology_router
+from backend.app.api.routes.monitoring import router as monitoring_router
+from backend.app.api.routes.sources import router as sources_router
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +144,11 @@ app.include_router(stress_router)
 app.include_router(business_impact_router)
 app.include_router(recommendations_router)
 app.include_router(framework_router)
+app.include_router(maturity_router)
+app.include_router(dashboard_router)
+app.include_router(methodology_router)
+app.include_router(monitoring_router)
+app.include_router(sources_router)
 
 
 # ---------------------------------------------------------------------------
@@ -356,6 +366,97 @@ def _seed_controls_if_empty() -> None:
                 ),
             ]
             db.add_all(mappings)
+            db.commit()
+
+        from backend.app.models import ControlMaturityRecord, IntegrationSourceRecord
+        if db.query(ControlMaturityRecord).count() == 0:
+            mat_seeds = [
+                ControlMaturityRecord(
+                    assessment_id="MAT-SEED-01",
+                    control_id="1",
+                    maturity_level=4,
+                    assessor="SecOps Audit",
+                    assessment_date=now,
+                    notes="WAF policies quantitatively managed with weekly tuning",
+                    evidence_ref="EVID-WAF-01",
+                ),
+                ControlMaturityRecord(
+                    assessment_id="MAT-SEED-02",
+                    control_id="2",
+                    maturity_level=4,
+                    assessor="SecOps Audit",
+                    assessment_date=now,
+                    notes="EDR agent coverage >98% across endpoints",
+                    evidence_ref="EVID-EDR-01",
+                ),
+                ControlMaturityRecord(
+                    assessment_id="MAT-SEED-03",
+                    control_id="3",
+                    maturity_level=3,
+                    assessor="IAM Team",
+                    assessment_date=now,
+                    notes="MFA enforced for all remote and privileged access",
+                    evidence_ref="EVID-MFA-01",
+                ),
+                ControlMaturityRecord(
+                    assessment_id="MAT-SEED-04",
+                    control_id="4",
+                    maturity_level=3,
+                    assessor="IT Ops",
+                    assessment_date=now,
+                    notes="Patch management process documented and SLA tracked",
+                    evidence_ref="EVID-PATCH-01",
+                ),
+                ControlMaturityRecord(
+                    assessment_id="MAT-SEED-05",
+                    control_id="5",
+                    maturity_level=2,
+                    assessor="HR & Compliance",
+                    assessment_date=now,
+                    notes="Security training conducted annually",
+                    evidence_ref="EVID-TRAIN-01",
+                ),
+            ]
+            db.add_all(mat_seeds)
+            db.commit()
+
+        if db.query(IntegrationSourceRecord).count() == 0:
+            sources = [
+                IntegrationSourceRecord(
+                    source_id="SRC-SIEM-01",
+                    name="Enterprise SIEM Connector",
+                    source_type="siem",
+                    enabled=True,
+                    connection_status="connected",
+                    ingestion_frequency="hourly",
+                    last_ingested_at=now,
+                    last_success_at=now,
+                    config_metadata='{"endpoint": "https://siem.internal:8088/services/collector", "timeout": 30}',
+                ),
+                IntegrationSourceRecord(
+                    source_id="SRC-EDR-01",
+                    name="CrowdStrike Falcon Sensor EDR",
+                    source_type="edr",
+                    enabled=True,
+                    connection_status="connected",
+                    ingestion_frequency="daily",
+                    last_ingested_at=now,
+                    last_success_at=now,
+                    config_metadata='{"endpoint": "https://api.crowdstrike.com", "timeout": 30}',
+                ),
+                IntegrationSourceRecord(
+                    source_id="SRC-THREAT-01",
+                    name="CISA KEV / NVD Feed",
+                    source_type="threat_intel",
+                    enabled=True,
+                    connection_status="connected",
+                    ingestion_frequency="daily",
+                    last_ingested_at=now,
+                    last_success_at=now,
+                    config_metadata='{"endpoint": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"}',
+                ),
+            ]
+            db.add_all(sources)
             db.commit()
     finally:
         db.close()

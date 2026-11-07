@@ -227,3 +227,110 @@ class FrameworkMappingRecord(Base):
     data_label: Mapped[str] = mapped_column(String(30), default="observed", nullable=False)
     dataset_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("datasets.id"), nullable=True, index=True)
     is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+
+class ControlMaturityRecord(Base):
+    """Control maturity assessment (FR-26, Section 5.7).
+
+    Captures implementation maturity on a 1-5 CMMI/NIST-oriented scale.
+    Maturity levels are strictly kept separate from effectiveness assumptions.
+    """
+
+    __tablename__ = "control_maturity_assessments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    assessment_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    control_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    maturity_level: Mapped[int] = mapped_column(Integer, nullable=False)  # 1 to 5
+    assessor: Mapped[str] = mapped_column(String(100), default="Internal Assessor", nullable=False)
+    assessment_date: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_ref: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class MonitoringEventRecord(Base):
+    """Continuous security monitoring event (FR-21).
+
+    Records state changes, asset additions, CVE discoveries, and data refresh events.
+    """
+
+    __tablename__ = "monitoring_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(20), default="info", nullable=False)  # critical | high | medium | low | info
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(50), nullable=False)  # asset | vulnerability | control | source | dataset
+    entity_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(String(100), default="ContinuousMonitor", nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+
+
+class MonitoringAlertRecord(Base):
+    """Persistent security alert generated from monitoring events (FR-21).
+
+    Maintains lifecycle status (open, acknowledged, resolved) and prevents duplicate unresolved alerts.
+    """
+
+    __tablename__ = "monitoring_alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    alert_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    alert_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False)  # critical | high | medium | low
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False, index=True)  # open | acknowledged | resolved
+    fingerprint: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    acknowledged_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+
+
+class IntegrationSourceRecord(Base):
+    """Configurable security source integration entry (FR-22).
+
+    Maintains source metadata, connectivity status, ingestion scheduling, and error history.
+    Credentials and API keys are NEVER stored in plaintext.
+    """
+
+    __tablename__ = "integration_sources"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)  # siem | iam | edr | cspm | asset_inventory | threat_intel | csv
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    connection_status: Mapped[str] = mapped_column(String(30), default="disconnected", nullable=False)  # connected | disconnected | error | disabled
+    ingestion_frequency: Mapped[str] = mapped_column(String(50), default="daily", nullable=False)
+    last_ingested_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    config_metadata: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON metadata (endpoints, env var names, options)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )

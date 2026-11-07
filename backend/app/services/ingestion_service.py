@@ -23,6 +23,7 @@ from backend.app.models import (
     BusinessServiceRecord,
     DowntimeAssumptionRecord,
     FrameworkMappingRecord,
+    Control,
 )
 from backend.app.ingestion.schemas.base import ValidationIssue
 from backend.app.ingestion.schemas.assets import AssetSchema
@@ -31,6 +32,7 @@ from backend.app.ingestion.schemas.incident_assumptions import IncidentAssumptio
 from backend.app.ingestion.schemas.business_services import BusinessServiceSchema
 from backend.app.ingestion.schemas.downtime_assumptions import DowntimeAssumptionSchema
 from backend.app.ingestion.schemas.framework_mappings import FrameworkMappingSchema
+from backend.app.ingestion.schemas.controls import ControlSchema
 from backend.app.ingestion.validators import (
     validate_file_metadata,
     validate_file_bytes,
@@ -54,6 +56,7 @@ SCHEMAS: dict[str, Any] = {
     "business_services": BusinessServiceSchema(),
     "downtime_assumptions": DowntimeAssumptionSchema(),
     "framework_mappings": FrameworkMappingSchema(),
+    "controls": ControlSchema(),
 }
 
 KEY_FIELDS: dict[str, list[str]] = {
@@ -63,6 +66,7 @@ KEY_FIELDS: dict[str, list[str]] = {
     "business_services": ["service_id"],
     "downtime_assumptions": ["scenario_id"],
     "framework_mappings": ["mapping_id"],
+    "controls": ["control_id"],
 }
 
 
@@ -613,6 +617,22 @@ def _persist_and_respond(
                         is_current=True,
                     )
                 )
+        elif dataset_type == "controls":
+            for row in accepted_records:
+                existing = db.query(Control).filter(
+                    (Control.name == row["control_name"]) | (Control.id == row["control_id"] if str(row["control_id"]).isdigit() else False)
+                ).first()
+                if existing:
+                    existing.cost = row["cost_inr"]
+                    existing.effectiveness = row["effectiveness_assumption"]
+                else:
+                    db.add(
+                        Control(
+                            name=row["control_name"],
+                            cost=row["cost_inr"],
+                            effectiveness=row["effectiveness_assumption"],
+                        )
+                    )
 
     db.commit()
 
