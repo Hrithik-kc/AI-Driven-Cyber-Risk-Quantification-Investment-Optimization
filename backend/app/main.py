@@ -33,6 +33,7 @@ from backend.app.api.routes.dashboard import router as dashboard_router
 from backend.app.api.routes.methodology import router as methodology_router
 from backend.app.api.routes.monitoring import router as monitoring_router
 from backend.app.api.routes.sources import router as sources_router
+from backend.app.api.routes.risk_refresh import router as risk_refresh_router
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +150,7 @@ app.include_router(dashboard_router)
 app.include_router(methodology_router)
 app.include_router(monitoring_router)
 app.include_router(sources_router)
+app.include_router(risk_refresh_router)
 
 
 # ---------------------------------------------------------------------------
@@ -443,6 +445,28 @@ def _seed_controls_if_empty() -> None:
                     last_ingested_at=now,
                     last_success_at=now,
                     config_metadata='{"endpoint": "https://api.crowdstrike.com", "timeout": 30}',
+                ),
+                IntegrationSourceRecord(
+                    source_id="SRC-IAM-01",
+                    name="Corporate Okta IAM",
+                    source_type="iam",
+                    enabled=True,
+                    connection_status="connected",
+                    ingestion_frequency="daily",
+                    last_ingested_at=now,
+                    last_success_at=now,
+                    config_metadata='{"endpoint": "https://corp.okta.com", "timeout": 30}',
+                ),
+                IntegrationSourceRecord(
+                    source_id="SRC-CSPM-01",
+                    name="AWS Security Hub CSPM",
+                    source_type="cspm",
+                    enabled=True,
+                    connection_status="connected",
+                    ingestion_frequency="daily",
+                    last_ingested_at=now,
+                    last_success_at=now,
+                    config_metadata='{"endpoint": "https://securityhub.us-east-1.amazonaws.com", "timeout": 30}',
                 ),
                 IntegrationSourceRecord(
                     source_id="SRC-THREAT-01",

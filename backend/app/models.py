@@ -37,6 +37,10 @@ class Assessment(Base):
     eal: Mapped[float] = mapped_column(Float, nullable=False)
     var_95: Mapped[float] = mapped_column(Float, nullable=False)
     cvar_95: Mapped[float] = mapped_column(Float, nullable=False)
+    asset_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    is_latest: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    trigger_reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    refresh_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
 
 
 class Control(Base):
@@ -333,4 +337,58 @@ class IntegrationSourceRecord(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class MonitoringExecutionRecord(Base):
+    """Continuous security monitoring execution run record (FR-21).
+
+    Tracks scheduled and manual monitoring executions, counts, duration, and status.
+    """
+
+    __tablename__ = "monitoring_executions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    source_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    trigger_type: Mapped[str] = mapped_column(String(50), default="manual", nullable=False)  # manual | scheduled | event
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False, index=True)  # pending | running | success | partial | failed
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    records_collected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    records_processed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    records_rejected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error_details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+
+
+class RiskRefreshRecord(Base):
+    """Continuous risk refresh execution tracking (FR-23).
+
+    Records what triggered risk recalculation, previous vs updated metrics,
+    scope (portfolio or individual asset), and execution status.
+    """
+
+    __tablename__ = "risk_refreshes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    refresh_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    assessment_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("assessments.id"), nullable=True, index=True)
+    asset_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    scope: Mapped[str] = mapped_column(String(50), default="portfolio", nullable=False)  # portfolio | asset
+    trigger_reason: Mapped[str] = mapped_column(String(100), nullable=False)  # new_vulnerability | updated_vulnerability | security_event | asset_change | manual | scheduled
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False, index=True)  # pending | running | success | failed | skipped
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    previous_eal: Mapped[float | None] = mapped_column(Float, nullable=True)
+    previous_var_95: Mapped[float | None] = mapped_column(Float, nullable=True)
+    previous_cvar_95: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_eal: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_var_95: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_cvar_95: Mapped[float | None] = mapped_column(Float, nullable=True)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
     )

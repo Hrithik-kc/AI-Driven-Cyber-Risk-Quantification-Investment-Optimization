@@ -8,22 +8,33 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import logging
 import uuid
 from typing import Any
 from sqlalchemy.orm import Session
 
 from backend.app.models import IntegrationSourceRecord, Dataset
-from backend.app.adapters.registry import create_adapter
-from backend.app.adapters.base import SourceStatus, SourceType
+from backend.app.adapters.registry import (
+    create_adapter,
+    get_supported_source_types,
+    is_source_type_supported,
+)
+from backend.app.adapters.base import SourceStatus, SourceType, mask_secret_dict
+
+logger = logging.getLogger(__name__)
 
 
 def _serialize_source(rec: IntegrationSourceRecord) -> dict[str, Any]:
+    """Serialize integration source record ensuring credentials are masked."""
     config_dict = {}
     if rec.config_metadata:
         try:
             config_dict = json.loads(rec.config_metadata)
         except Exception:
             config_dict = {}
+
+    # ALWAYS mask secrets before returning via API
+    masked_config = mask_secret_dict(config_dict)
 
     return {
         "id": rec.id,
@@ -36,10 +47,15 @@ def _serialize_source(rec: IntegrationSourceRecord) -> dict[str, Any]:
         "last_ingested_at": rec.last_ingested_at.isoformat() if rec.last_ingested_at else None,
         "last_success_at": rec.last_success_at.isoformat() if rec.last_success_at else None,
         "last_error": rec.last_error,
-        "config_metadata": config_dict,
+        "config_metadata": masked_config,
         "created_at": rec.created_at.isoformat() if rec.created_at else None,
         "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
     }
+
+
+def get_supported_types() -> list[dict[str, Any]]:
+    """Return catalog of supported security data source types (FR-22)."""
+    return get_supported_source_types()
 
 
 def create_source(db: Session, data: dict[str, Any]) -> dict[str, Any]:
@@ -47,9 +63,8 @@ def create_source(db: Session, data: dict[str, Any]) -> dict[str, Any]:
     name = str(data["name"]).strip()
     source_type = str(data["source_type"]).strip().lower()
 
-    valid_types = {t.value for t in SourceType}
-    if source_type not in valid_types:
-        raise ValueError(f"Invalid source_type '{source_type}'. Allowed types: {sorted(valid_types)}")
+    if not is_source_type_supported(source_type):
+        raise ValueError(f"Invalid source_type '{source_type}'.")
 
     source_id = data.get("source_id") or f"SRC-{source_type.upper()}-{uuid.uuid4().hex[:6].upper()}"
 
@@ -199,8 +214,54 @@ def test_source_connection(db: Session, source_id: str) -> dict[str, Any]:
         "connection_status": rec.connection_status,
         "status": rec.connection_status,
         "connected": (rec.connection_status == SourceStatus.CONNECTED.value),
+        "valid": (rec.connection_status == SourceStatus.CONNECTED.value),
         "test_result": test_result,
         "tested_at": now.isoformat(),
+    }
+
+
+def get_source_health(db: Session, source_id: str) -> dict[str, Any]:
+    """Retrieve adapter health, connection status, latency, and error state."""
+    rec = None
+    if source_id.isdigit():
+        rec = db.query(IntegrationSourceRecord).filter(IntegrationSourceRecord.id == int(source_id)).first()
+    if not rec:
+        rec = db.query(IntegrationSourceRecord).filter(IntegrationSourceRecord.source_id == source_id).first()
+
+    if not rec:
+        raise LookupError(f"Integration source '{source_id}' not found.")
+
+    # Execute health check via adapter test_connection
+    cfg = {}
+    if rec.config_metadata:
+        try:
+            cfg = json.loads(rec.config_metadata)
+        except Exception:
+            cfg = {}
+
+    adapter = create_adapter(
+        source_id=rec.source_id,
+        source_type=rec.source_type,
+        name=rec.name,
+        config=cfg,
+    )
+    health_result = adapter.test_connection()
+
+    return {
+        "source_id": rec.source_id,
+        "name": rec.name,
+        "source_type": rec.source_type,
+        "enabled": rec.enabled,
+        "connection_status": rec.connection_status,
+        "status": rec.connection_status,
+        "healthy": bool(health_result.get("success")),
+        "latency_ms": health_result.get("latency_ms", 0.0),
+        "last_success_at": rec.last_success_at.isoformat() if rec.last_success_at else None,
+        "last_ingested_at": rec.last_ingested_at.isoformat() if rec.last_ingested_at else None,
+        "last_error": rec.last_error,
+        "is_mock": getattr(adapter, "is_mock", False),
+        "details": health_result.get("details", {}),
+        "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
 

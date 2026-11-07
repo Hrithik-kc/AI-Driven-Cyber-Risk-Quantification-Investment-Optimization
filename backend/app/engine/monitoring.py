@@ -3,13 +3,17 @@
 PURE calculation logic. No FastAPI or SQLAlchemy imports allowed here.
 
 Provides rule evaluation, alert classification, fingerprint generation for
-deduplication, and event severity scoring.
+deduplication, event validation, and severity scoring.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any
+
+VALID_SEVERITIES = {"critical", "high", "medium", "low", "info"}
+SECRET_REGEX = re.compile(r"(password|bearer\s+[a-zA-Z0-9_\-\.]+|private_key|client_secret)", re.IGNORECASE)
 
 
 def generate_alert_fingerprint(
@@ -20,6 +24,93 @@ def generate_alert_fingerprint(
     """Generate a deterministic SHA-256 fingerprint for deduplicating open alerts."""
     raw = f"{entity_type.strip().lower()}:{entity_id.strip()}:{alert_type.strip().lower()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def generate_event_fingerprint(event: dict[str, Any]) -> str:
+    """Generate a deterministic SHA-256 fingerprint for deduplicating raw monitoring events."""
+    event_id = str(event.get("event_id") or "").strip()
+    if event_id:
+        return hashlib.sha256(event_id.encode("utf-8")).hexdigest()[:32]
+
+    source = str(event.get("source") or "").strip().lower()
+    event_type = str(event.get("event_type") or "").strip().lower()
+    entity_type = str(event.get("entity_type") or "").strip().lower()
+    entity_id = str(event.get("entity_id") or "").strip().lower()
+    timestamp = str(event.get("timestamp") or "").strip()
+    title = str(event.get("title") or "").strip().lower()
+
+    raw = f"{source}:{event_type}:{entity_type}:{entity_id}:{title}:{timestamp}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def validate_security_record(record: dict[str, Any]) -> tuple[bool, str | None]:
+    """Validate incoming security event / finding record.
+
+    Ensures mandatory fields exist, severity is valid, and no raw credentials/secrets leak.
+
+    Returns
+    -------
+    tuple[bool, str | None]
+        (is_valid, rejection_reason)
+    """
+    if not isinstance(record, dict):
+        return False, "Record must be a dictionary"
+
+    event_type = record.get("event_type")
+    if not event_type or not str(event_type).strip():
+        return False, "Missing required field 'event_type'"
+
+    title = record.get("title")
+    if not title or not str(title).strip():
+        return False, "Missing required field 'title'"
+
+    entity_type = record.get("entity_type")
+    if not entity_type or not str(entity_type).strip():
+        return False, "Missing required field 'entity_type'"
+
+    entity_id = record.get("entity_id")
+    if entity_id is None or not str(entity_id).strip():
+        return False, "Missing required field 'entity_id'"
+
+    severity = str(record.get("severity", "info")).strip().lower()
+    if severity not in VALID_SEVERITIES:
+        return False, f"Invalid severity '{severity}'. Must be one of {sorted(VALID_SEVERITIES)}"
+
+    # Check for accidental secret leakage in text fields
+    for field in ("title", "description", "old_value", "new_value"):
+        val = str(record.get(field) or "")
+        if SECRET_REGEX.search(val):
+            return False, f"Potential credential or secret detected in field '{field}'"
+
+    return True, None
+
+
+def deduplicate_events(
+    events: list[dict[str, Any]],
+    existing_fingerprints: set[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Filter out duplicate events based on fingerprint and existing fingerprints set.
+
+    Returns
+    -------
+    tuple[list[dict], list[dict]]
+        (accepted_events, duplicate_events)
+    """
+    accepted: list[dict[str, Any]] = []
+    duplicates: list[dict[str, Any]] = []
+    seen: set[str] = set(existing_fingerprints)
+
+    for ev in events:
+        fp = generate_event_fingerprint(ev)
+        if fp in seen:
+            duplicates.append(ev)
+        else:
+            seen.add(fp)
+            ev_with_fp = dict(ev)
+            ev_with_fp["fingerprint"] = fp
+            accepted.append(ev_with_fp)
+
+    return accepted, duplicates
 
 
 def evaluate_vulnerability_risk(

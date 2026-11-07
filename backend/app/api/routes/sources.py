@@ -20,6 +20,8 @@ from backend.app.services.integration_service import (
     test_source_connection,
     ingest_from_source,
     get_source_history,
+    get_supported_types,
+    get_source_health,
 )
 
 router = APIRouter(prefix="/api/integrations/sources", tags=["integrations"])
@@ -57,6 +59,13 @@ def create_source_endpoint(
         raise HTTPException(status_code=500, detail=f"Failed to create source: {str(e)}")
 
 
+@router.get("/types")
+def list_supported_source_types_endpoint():
+    """Retrieve catalog of supported security data source types (FR-22)."""
+    types = get_supported_types()
+    return {"supported_types": types, "total": len(types)}
+
+
 @router.get("")
 def list_sources_endpoint(
     enabled: bool | None = Query(None, description="Filter by enabled status"),
@@ -73,7 +82,7 @@ def get_source_endpoint(
     id: str = Path(..., description="Source ID or primary key"),
     db: Session = Depends(get_db),
 ):
-    """Retrieve integration source configuration."""
+    """Retrieve integration source configuration without exposing secrets."""
     try:
         return get_source(db=db, source_id=id)
     except LookupError as le:
@@ -120,6 +129,34 @@ def test_connection_endpoint(
         raise HTTPException(status_code=404, detail=str(le))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to test connection: {str(e)}")
+
+
+@router.post("/{id}/validate")
+def validate_connection_endpoint(
+    id: str = Path(..., description="Source ID or primary key"),
+    db: Session = Depends(get_db),
+):
+    """Validate source connection (alias for test connection endpoint)."""
+    try:
+        return test_source_connection(db=db, source_id=id)
+    except LookupError as le:
+        raise HTTPException(status_code=404, detail=str(le))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to validate connection: {str(e)}")
+
+
+@router.get("/{id}/health")
+def get_source_health_endpoint(
+    id: str = Path(..., description="Source ID or primary key"),
+    db: Session = Depends(get_db),
+):
+    """Retrieve detailed adapter health, latency, and status."""
+    try:
+        return get_source_health(db=db, source_id=id)
+    except LookupError as le:
+        raise HTTPException(status_code=404, detail=str(le))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to check source health: {str(e)}")
 
 
 @router.post("/{id}/ingest")
