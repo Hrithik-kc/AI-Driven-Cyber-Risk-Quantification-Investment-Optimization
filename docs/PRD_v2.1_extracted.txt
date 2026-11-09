@@ -1,0 +1,712 @@
+PRODUCT REQUIREMENTSDOCUMENT
+AI-Driven Cyber Risk Quantification& Investment Optimization
+Expanded Prototype Specification
+Document field
+Value
+Document type
+Product Requirements Document (PRD)
+Version
+2.1 — Expanded to align with the project abstract and master implementation prompt
+Date
+26 October 2026
+Target platform
+Responsive web application
+Primary users
+Cybersecurity analysts, risk managers, IT/security leads, budget owners, management, and student evaluators
+Primary objective
+Translate cybersecurity evidence into explainable financial risk estimates and recommend budget-constrained security investments
+Scope statement
+Academic prototype with modular integration architecture; live enterprise integrations are conditional on API access and credentials
+Planning and acceptance specification. This document defines intended behavior; it does not certify that features have already been implemented or tested.
+Document Control
+Item
+Description
+Source documents
+Original PRD v1.0; Mini Project Abstract 2026–27; master implementation prompt supplied for this revision.
+Revision purpose
+Retain the original core and expand requirements for continuous monitoring, modular security-data ingestion, emerging-risk prediction, business downtime impact, control maturity, stress testing, remediation, executive/technical dashboards, and governance mapping.
+Implementation status
+Requirements only. Actual implementation status must be established through repository inspection and test evidence.
+Terminology
+“Must” = required for the target prototype; “Should” = desirable where time/data/access permit; “Future” = architectural extension, not required for initial acceptance.
+Financial outputs
+Estimates only; default currency is INR (₹). Assumptions and source provenance must be visible.
+1. Executive Summary
+The product is a centralized, web-based decision-support prototype for continuously tracking and quantifying organizational cyber risk in financial terms. It combines vulnerability and asset information, threat signals, security-control assumptions, business criticality, incident frequency, loss magnitude, and operational downtime to estimate exposure and compare mitigation options.
+The system retains the original PRD’s core workflow—data ingestion, asset and vulnerability prioritization, EAL and tail-risk calculation, what-if simulation, budget-constrained optimization, ROI/ROSI, comparison, history, and export—while expanding the design to support modular security-data adapters, risk-change monitoring, emerging-risk prediction, control maturity, stress testing, actionable remediation recommendations, executive and technical views, and governance-framework mapping.
+The prototype must be transparent about evidence quality. It must distinguish observed public or connected-source data, user-supplied assumptions, synthetic demonstration data, and ML predictions. It is a decision-support system; it does not replace security operations, professional risk assessment, penetration testing, incident response, or formal compliance assessment, and it does not automatically deploy security controls.
+1.1 Product Vision
+Help organizations make transparent, evidence-informed cybersecurity decisions by converting security findings into understandable financial exposure, identifying important risk drivers, and prioritizing remediation and security investments under a defined budget.
+1.2 Problem Statement
+Qualitative severity labels and periodic assessments often fail to communicate likely financial impact or explain how a limited budget should be allocated. Security telemetry, business impact, control effectiveness, and investment planning may be disconnected. The platform brings these inputs into a reproducible, explainable workflow.
+1.3 Product Outcomes
+Provide one view of assets, vulnerabilities, threats, business services, controls, and financial risk.
+Calculate and explain EAL and simulated annual-loss VaR/CVaR using documented assumptions.
+Show how risk changes when source data, threat conditions, business assumptions, or controls change.
+Recommend remediation actions and a feasible set of security controls within a user-defined budget.
+Provide cost, modeled loss reduction, residual risk, ROI/ROSI, and governance coverage information.
+Support repeatable assessments and reports with source dates, versions, assumptions, and limitations.
+2. Goals, Non-Goals, and Success Metrics
+2.1 Goals
+Centralize normalized cybersecurity and business-risk information.
+Support manual imports and a modular architecture for future/live security-source integrations.
+Prioritize vulnerabilities, threats, assets, and business services using transparent factors.
+Estimate financial exposure and show the drivers behind each result.
+Support continuous or periodic reassessment with change tracking and stale-data warnings.
+Evaluate control maturity separately from estimated control effectiveness.
+Compare baseline, what-if, and stressed scenarios using consistent assumptions.
+Optimize control portfolios under budgets and explicit constraints.
+Map controls and evidence to a selected framework to identify potential gaps.
+Maintain traceability, reproducibility, privacy, and usable error handling.
+2.2 Non-Goals and Boundaries
+Not a replacement for SIEM, EDR, CSPM, vulnerability scanners, IAM platforms, or security operations.
+Not an autonomous control-deployment platform; recommendations require human review and execution.
+Not a guarantee of actual future incidents, losses, investment returns, or compliance.
+Not a production multi-tenant SaaS platform or enterprise identity-federation solution in this prototype.
+Not a claim that network-traffic classification automatically predicts monetary loss.
+Live third-party integrations are not assumed available without API access, credentials, permission, and compatible data.
+2.3 Success Metrics and Verification
+Metric
+Acceptance target
+Verification
+Data ingestion
+Valid supported CSVs import; malformed, empty, oversized, and missing-column files return clear errors.
+Automated upload and schema-validation tests.
+Traceability
+Each material result identifies source, date/version, and assumptions.
+Inspect assessment and report detail.
+Risk calculations
+EAL matches hand-calculated test cases within documented rounding tolerance.
+Unit tests with known frequency and loss magnitude.
+Tail risk
+VaR/CVaR show confidence level, horizon, simulation method, count, and assumptions.
+Deterministic distribution tests.
+Monitoring
+Changed inputs are detected; prior/current risk and reasons for change are shown.
+Re-import changed sample data and compare assessments.
+Prediction
+Target, labels, held-out metrics, model version, and limitations are documented; no unsupported accuracy claims.
+Evaluation report and tests.
+Optimization
+Selected controls respect budget and configured constraints, or infeasibility is explained.
+Zero, small, normal, and infeasible budget tests.
+Business impact
+Downtime and business-impact assumptions affect loss calculations without double counting.
+Known-value calculation tests.
+Stress testing
+Changing attack frequency, effectiveness, or severity updates scenario outputs consistently.
+Scenario regression tests.
+Usability
+A user can import, assess, simulate, optimize, compare, and export without editing code.
+End-to-end test.
+Reproducibility
+Same data/configuration/model version/seed produces repeatable results.
+Repeat the same assessment.
+Governance mapping
+Mapped, unmapped, and evidence-missing states are visible with rationale.
+Mapping fixture tests.
+3. Users and Primary Journey
+Persona
+Primary need
+Typical actions
+Cybersecurity analyst
+Understand technical exposure.
+Import findings, filter vulnerabilities, inspect assets and risk drivers, review remediation.
+Risk manager
+Understand financial exposure.
+Review EAL, VaR/CVaR, assumptions, business impact, and scenario comparisons.
+IT/security lead
+Compare control options.
+Review control maturity, costs, effectiveness assumptions, and stress tests.
+Budget owner / management
+Allocate limited funds.
+Set budget, compare recommended portfolios, review loss reduction and ROI/ROSI.
+Governance/compliance reviewer
+Understand potential coverage gaps.
+Review framework mappings, control evidence, unmapped controls, and remediation priorities.
+Student/evaluator
+Verify methodology and reproducibility.
+Run sample workflows, review formulas, inspect data provenance and reports.
+3.1 Primary User Journey
+Open the dashboard and inspect the latest assessment, source freshness, and sample or previously imported data.
+Import or refresh asset, vulnerability, threat, incident, business-impact, and control data.
+Review validation warnings, data provenance, and explicit mapping between findings and assets/services.
+Run an assessment and inspect prioritized risks, risk drivers, and ML outputs where supported.
+Review EAL, VaR/CVaR, business impact, and downtime assumptions.
+Create a what-if or stress-test scenario by changing threat frequency, loss severity, control assumptions, and selected controls.
+Set a budget and run the investment optimizer.
+Review remediation actions, selected and unselected controls, costs, risk reduction, residual risk, ROI/ROSI, and framework gaps.
+Compare with the previous or baseline assessment and export a report.
+4. Functional Requirements
+Priority definitions: Must = required for the expanded prototype; Should = implement where feasible and where data supports it; Future = explicitly deferred beyond the initial prototype.
+ID
+Feature
+Requirement
+Priority
+FR-01
+Overview dashboard
+Display asset/service counts, vulnerability counts, priority findings, baseline EAL, residual risk, tail-risk metrics, budget/spend, recent assessments, data freshness, and material risk changes.
+Must
+FR-02
+CSV data upload
+Accept documented CSV formats for assets, vulnerabilities, incident assumptions, controls, threat events, business services, downtime assumptions, and framework mappings where applicable.
+Must
+FR-03
+Data validation and cleaning
+Validate schema, types, ranges, required fields, duplicate keys, currency/time units, unknown references, and malformed records; provide actionable row-level feedback.
+Must
+FR-04
+Data provenance
+Record source name/type, retrieval/import time, dataset version/hash, and observed/user-provided/synthetic/predicted classification.
+Must
+FR-05
+Vulnerability management
+Display CVE, CVSS where available, known-exploited status, affected asset, severity, exposure, source metadata, and current/stale status.
+Must
+FR-06
+Asset management
+Create, view, edit, and deactivate assets; store type, criticality, value, exposure, owner, service relationship, and source where supplied.
+Must
+FR-07
+Risk assessment
+Calculate a transparent baseline estimate for assets, threats, services, and scenarios using configured inputs and documented rules.
+Must
+FR-08
+ML prediction
+Expose prediction only for a defined target and valid model; report model/data versions, held-out evaluation, limitations, and fallback behavior.
+Should
+FR-09
+Risk-driver explanations
+Show the factors contributing to risk or predictions through transparent rule contributions or appropriate model feature-importance methods.
+Must
+FR-10
+Expected Annual Loss
+Calculate EAL = expected loss-event frequency per year × average loss magnitude per event, with consistent annual units.
+Must
+FR-11
+VaR/CVaR
+Estimate annual-loss VaR and CVaR from a documented loss distribution and confidence level; disclose simulation count and assumptions.
+Must
+FR-12
+Scenario builder
+Allow users to enable/disable controls and change supported parameters, assumptions, and budgets without modifying source code.
+Must
+FR-13
+Security control library
+Maintain control name, cost, scope, implementation status, maturity, effectiveness assumption, source/rationale, and optional overlap/dependency constraints.
+Must
+FR-14
+Investment optimizer
+Select a feasible control portfolio under a budget to minimize modeled residual risk or maximize modeled loss reduction, respecting configured constraints.
+Must
+FR-15
+ROI and ROSI
+Display estimated loss reduction, control cost, net benefit, ROI/ROSI, formula, annualization, and time horizon.
+Must
+FR-16
+Baseline/scenario comparison
+Compare EAL, VaR/CVaR where calculated, costs, residual risk, loss reduction, assumptions, and ROI/ROSI across scenarios.
+Must
+FR-17
+Assessment history
+Persist scenario inputs/outputs, timestamps, source/dataset versions, model/configuration versions, assumptions, and change summaries.
+Must
+FR-18
+Report export
+Export supported assessment and recommendation summaries as CSV and/or PDF with formulas, source metadata, assumptions, limitations, and framework-gap summaries where applicable.
+Should
+FR-19
+Error handling
+Show actionable messages for failed imports, invalid inputs, stale/unavailable sources, missing model, database errors, and optimizer infeasibility.
+Must
+FR-20
+Methodology and limitations
+Explain metrics, formulas, sources, prediction target, assumptions, framework mapping method, and interpretation limits.
+Must
+FR-21
+Continuous/periodic monitoring
+Detect changed or newly imported inputs, flag new/resolved/changed findings, update freshness indicators, and support reassessment with before/after risk changes.
+Must
+FR-22
+Security-source adapter architecture
+Define normalized adapter interfaces for SIEM, IAM, EDR, CSPM, asset inventories, and threat intelligence; label each source as live, imported, simulated, or unavailable.
+Must
+FR-23
+Refresh workflow
+Support manual refresh and configurable scheduled refresh where environment/source access permits; track last success, last attempt, errors, and stale data.
+Must
+FR-24
+Emerging-risk analysis
+Identify material risk changes and support a defined prediction target/horizon when suitable data and evaluation are available.
+Should
+FR-25
+Business-service and downtime analysis
+Capture service criticality/dependencies, outage duration, downtime cost, direct loss, and loss assumptions; avoid overlapping-cost double counting.
+Must
+FR-26
+Control maturity assessment
+Record maturity level, scope, status, evidence, and rationale; keep maturity distinct from estimated effectiveness.
+Must
+FR-27
+Stress testing
+Vary attack frequency, control effectiveness, and loss severity; compare baseline and stressed EAL, VaR/CVaR, residual risk, and drivers.
+Must
+FR-28
+Remediation recommendations
+Recommend justified actions such as patching, mitigation, exposure reduction, or controls; show priority, rationale, cost/impact where known, and execution status separately.
+Must
+FR-29
+Executive dashboard
+Provide concise financial and business views: top exposures, baseline/residual risk, risk changes, budget/spend, expected loss reduction, ROI/ROSI, and important gaps.
+Must
+FR-30
+Technical dashboard
+Provide detailed asset/vulnerability tables, source freshness, risk drivers, prediction details, control maturity, scenario assumptions, and remediation evidence.
+Must
+FR-31
+Governance/framework mapping
+Map controls and available evidence to a selected framework such as NIST CSF 2.0; display mapped/unmapped items, evidence gaps, rationale, and associated risks.
+Must
+FR-32
+Integration status and health
+Display source availability, last successful refresh, errors, data age, and whether data is live, imported, or simulated.
+Must
+FR-33
+Reproducible calculations
+Persist the relevant model/configuration version, data snapshot/version, assumptions, and simulation seed for repeatable assessments.
+Must
+FR-34
+Accessibility and responsive UI
+Support laptop/mobile layouts, semantic headings, keyboard operation, readable contrast, clear chart labels, and understandable states.
+Must
+FR-35
+Human review and safety boundaries
+Require human review of recommendations; never apply controls or change production security settings automatically.
+Must
+FR-36
+Extensible optimization objectives
+Keep optimization modular to allow future objectives such as minimizing residual EAL, minimizing CVaR, or maximizing modeled net benefit.
+Future
+5. Detailed Module Requirements
+5.1 Data Ingestion and Preparation
+Support CSV as the required prototype input; use a normalized internal model so API/connector ingestion can be added without changing risk logic.
+Recommended public vulnerability sources include NVD for CVE/CVSS metadata and CISA KEV for known-exploited indicators.
+CIC-IDS2017 may be used only for a clearly defined optional traffic-classification experiment; it does not provide organization-specific asset values or verified financial losses.
+Use explicit IDs or documented matching rules to associate vulnerabilities and events with assets and services. Never silently infer a match.
+Validate CVSS ranges, Boolean fields, numeric costs, probabilities, annual frequency units, currency, timestamps, and duplicate keys.
+Retain raw uploads or a safe source snapshot separately from normalized records where appropriate for auditability.
+Clearly label synthetic demonstration data and do not present it as observed organizational telemetry.
+5.2 Security Data Integrations
+Source type
+Normalized information
+Prototype behavior and boundaries
+SIEM
+Security events, alert type/severity, timestamp, affected asset, source reference.
+Adapter/schema and CSV fixture required; live API connector conditional on supported product/API credentials.
+IAM
+Identity/access signal, privilege context, affected account/asset, timestamp.
+Use only permitted, minimized security metadata; never ingest passwords or secrets.
+EDR
+Endpoint finding, detection category, severity, asset, event time, source reference.
+Sample/import adapter acceptable where a real EDR environment is unavailable.
+CSPM
+Cloud resource, misconfiguration/finding, severity, exposure, evidence reference.
+Normalize cloud findings; do not claim cloud posture coverage without source evidence.
+Asset inventory
+Asset ID, type, owner, criticality, exposure, service relationship.
+CSV and/or available connector; maintain explicit asset mapping.
+Threat intelligence
+Indicator or threat reference, exploited vulnerability, confidence, publication/observation date.
+Track source and freshness; a threat indicator does not prove an organization is compromised.
+Connector status must be explicit: Live connected, Imported, Simulated sample, Unavailable, or Error. A sample adapter must use the same validation and normalization pipeline as a real connector. Never display simulated records as live telemetry.
+5.3 Continuous Monitoring and Change Detection
+Maintain source-specific last-attempt, last-success, retrieval time, and freshness thresholds.
+Identify new, resolved, and changed vulnerabilities/findings and material asset, threat, control, or business-impact changes.
+Compare the current assessment with the previous comparable assessment and show absolute/relative changes where meaningful.
+Record the inputs and rules that caused each material change; do not imply causality where only correlation is known.
+Support manual refresh and configurable scheduled refresh if the runtime and source permit it.
+Prevent duplicate ingestion through stable identifiers, source keys, hashes, or documented deduplication rules.
+Keep historical assessment snapshots so later imports do not silently rewrite past results.
+5.4 AI/ML and Emerging-Risk Prediction
+Define the prediction target before training, such as a labeled event class or an incident signal within a documented time window.
+Document target definition, prediction horizon, label source, features, preprocessing, and evaluation split.
+Use a suitable baseline such as Random Forest only when labels and data quality support the task; compare against a simple baseline.
+Evaluate on held-out data without leakage. For imbalanced data, report precision, recall, F1, PR-AUC, and confusion matrix where appropriate.
+Persist model version, training-data version, feature list, metrics, evaluation date, and preprocessing pipeline.
+Explain important drivers where the model supports meaningful interpretation.
+If suitable labeled data is unavailable, use a clearly labeled rule-based fallback and do not claim validated predictive accuracy.
+Never train a financial-loss model on invented labels and present it as validated real-world loss prediction.
+5.5 Risk Quantification and Financial Exposure
+Expected Annual Loss (EAL): EAL = LEF × LM, where LEF is expected loss-event frequency per year and LM is average monetary loss per event. EAL is expressed as money per year.
+Value at Risk (VaR): the specified quantile of a documented annual-loss distribution at confidence level α. Conditional Value at Risk (CVaR): expected loss in the defined upper tail at or beyond the VaR threshold, using a documented estimator.
+Use consistent horizons and assumptions for baseline and scenario comparisons.
+Show confidence level, simulation count, distribution assumptions, seed, currency, and whether inputs are illustrative.
+Do not treat CVSS severity as incident probability.
+Use a documented frequency/severity simulation appropriate to the available assumptions; disclose uncertainty and data limitations.
+Include tests for zero frequency, zero loss, invalid probabilities, inconsistent units, extreme losses, and rounding.
+5.6 Business Impact and Operational Downtime
+Capture business-service criticality and asset/service relationships when provided.
+Represent outage duration and downtime cost with explicit units and documented assumptions.
+Support direct incident loss and downtime loss as separate components before calculating total loss.
+Define how overlapping cost categories are handled to avoid double counting.
+Use resulting loss assumptions consistently in EAL and annual-loss simulation.
+Allow comparison of exposure across assets, services, and scenarios.
+A configurable downtime calculation may use outage duration × cost per unit of downtime, provided units align and the value does not duplicate costs already included in loss magnitude. The exact formula and inclusion/exclusion rules must be documented for the chosen data model.
+5.7 Control Library, Maturity, and Effectiveness
+Store control ID/name, cost, scope, implementation status, maturity level, effectiveness assumption, rationale/source, evidence, dependencies, and overlap notes where available.
+Document the maturity scale and what each level means.
+Keep maturity distinct from effectiveness: maturity describes implementation/process capability, while effectiveness is a scenario assumption about risk reduction.
+Do not convert maturity to a precise effectiveness percentage unless a configurable mapping and supporting rationale are documented.
+Represent control dependencies and overlaps in the risk/optimization logic or explicitly disclose any simplifying assumption.
+Map each security control to the specific risk scenarios, threats, assets, or business services it is expected to influence. Record the mapping rationale and supporting evidence/source where available; do not assume a control affects every scenario.
+For each control-to-scenario mapping, explicitly define the modeled effect as reducing incident/loss-event frequency, loss severity (loss magnitude), or both. Record the parameter(s) affected and the effectiveness assumption, rationale/source, and any uncertainty or limitations.
+When a control is selected or deselected in a scenario, apply its documented effect only to the mapped scenarios and affected frequency/severity parameter(s). Recalculate relevant risk metrics consistently and disclose any simplifying assumptions, dependencies, or overlaps.
+5.8 Scenario Analysis and Stress Testing
+Allow users to enable/disable controls and modify budget, attack/event frequency, control effectiveness, loss severity, and supported business-impact assumptions.
+Recalculate relevant risk metrics from scenario inputs without requiring code edits.
+Support adverse stress cases, including higher attack frequency, reduced effectiveness, and higher loss magnitude.
+Compare baseline, what-if, and stressed EAL, VaR/CVaR, residual risk, cost, and risk drivers.
+Store scenario inputs and outputs for reproducibility.
+Display the assumptions driving the difference between scenarios.
+5.9 Remediation and Investment Optimization
+Prioritize findings using documented factors such as severity, known exploitation, exposure, asset/service criticality, and estimated financial impact.
+Recommend remediation options only where supported by the finding and available evidence; distinguish recommended actions from completed actions.
+Use binary control-selection variables or an equivalent documented method to select a feasible portfolio.
+Enforce total selected control cost ≤ configured budget and all required/excluded/dependency constraints.
+Optimize modeled residual risk or modeled loss reduction; additional objectives may be added as a future extension.
+Report selected and useful unselected controls, total spend, residual risk, estimated loss reduction, rationale, dependencies, and feasibility status.
+If no feasible solution exists, explain why rather than silently relaxing constraints.
+5.10 ROI and ROSI
+The original PRD defines estimated one-year ROI as ((estimated annual loss reduction − annualized control cost) / annualized control cost) × 100. The expanded product must expose the formula and assumptions and label outputs as estimates.
+ROSI should be presented as the project's cybersecurity-investment return measure with its calculation explicitly defined. If the implementation uses the same formula as ROI, state that clearly; if it uses a different convention, document the difference and avoid presenting the metrics as interchangeable without explanation.
+Annualize one-time and recurring costs consistently.
+Show estimated annual loss reduction, annualized cost, net estimated benefit, time horizon, and source of assumptions.
+Handle zero-cost cases without division errors and explain undefined or special-case values.
+5.11 Governance and Framework Mapping
+Select and identify one framework for the prototype, with NIST Cybersecurity Framework 2.0 as a proposed starting point.
+Map control records and relevant evidence to framework categories/outcomes using explicit, reviewable mappings.
+Show mapped controls, unmapped controls, missing evidence, potential gaps, and mapping rationale/source.
+Link potential gaps to relevant high-risk assets/findings and remediation recommendations where the data supports it.
+Allow mappings to be reviewed and updated.
+Do not claim automatic compliance, certification, or complete coverage from control names or assumptions alone.
+6. Data Model and Suggested Schemas
+Entity / file
+Suggested key fields
+Purpose
+assets.csv / Asset
+asset_id, asset_type, criticality, asset_value_inr, internet_exposed, owner, service_id, source, source_date
+Business/technical asset inventory.
+vulnerabilities.csv / Vulnerability
+cve_id, asset_id, cvss_score, known_exploited, source_date, status, source
+Vulnerability records and asset linkage.
+incident_assumptions.csv
+scenario_id, event_frequency_per_year, loss_magnitude_inr, source_or_rationale
+Frequency and severity assumptions.
+controls.csv / Control
+control_id, control_name, cost_inr, effectiveness_assumption, maturity_level, status, scope, rationale, dependencies
+Candidate controls and assumptions.
+scenario_controls.csv
+scenario_id, control_id, selected
+Selected control combinations.
+business_services.csv
+service_id, name, criticality, owner, dependencies, source
+Service-level criticality and dependencies.
+downtime_assumptions.csv
+scenario_id, service_id/asset_id, outage_duration_hours, downtime_cost_per_hour_inr, included_cost_categories
+Operational downtime impact.
+source_events.csv
+event_id, source_type, source_record_id, asset_id, event_type, severity, observed_at, imported_at, source_status
+Normalized source signals and provenance.
+framework_mappings.csv
+mapping_id, framework_id, framework_control_or_outcome, control_id, evidence_ref, mapping_rationale, review_status
+Reviewable governance mappings.
+Assessment
+id, timestamp, dataset_version, source_snapshot, model_version, assumptions_version, EAL, VaR, CVaR, seed
+Historical assessment snapshot.
+Scenario / OptimizationRun
+id, budget, objective, selected_controls, spend, residual_risk, estimated_reduction, ROI/ROSI, constraints, status
+Scenario results and optimizer decisions.
+Exact schemas may be adapted to the existing database. Preserve existing data and avoid destructive migrations. All source joins must use explicit IDs or documented matching rules.
+7. Technical Architecture
+Layer
+Recommended technology
+Responsibilities
+Frontend
+Existing framework; PRD suggestion: Next.js, React, Tailwind CSS, Recharts, Lucide React
+Responsive executive/technical dashboards, forms, tables, charts, scenario controls, and report actions.
+API
+Existing backend; PRD suggestion: FastAPI and Pydantic
+Validation, orchestration, consistent errors, and API contracts.
+Ingestion adapters
+Modular Python services and CSV adapters
+Normalize sources and track provenance/freshness; live connectors only where supported.
+Data processing
+Pandas and NumPy
+Parsing, joins, cleaning, feature preparation, and data quality.
+ML
+Scikit-learn; optional XGBoost where justified
+Baseline model, evaluation, inference, and supported explainability.
+Risk simulation
+NumPy/SciPy
+Frequency-severity simulation, VaR/CVaR, and statistical utilities.
+Optimization
+PuLP or OR-Tools
+Budget-constrained selection with constraints and feasibility checks.
+Database
+Existing database; PRD suggestion: SQLite + SQLAlchemy, PostgreSQL later
+Assets, findings, services, controls, sources, assessments, scenarios, mappings, and recommendations.
+Artifacts
+Joblib, CSV/JSON, Git, existing artifact store
+Model artifacts, source snapshots, exports, and version control.
+Testing
+Pytest and existing frontend test tooling
+Unit, API, validation, integration, and end-to-end tests.
+Architecture rule: inspect the existing repository before choosing or changing technologies. Preserve working components and make the smallest reliable changes. Do not add a new framework or database without a demonstrated need.
+7.1 Suggested API Contract
+Method / endpoint
+Purpose
+Expected behavior
+GET /health
+Service health
+Return service status and version.
+POST /data/upload
+Import data
+Accept supported CSVs; return row counts, warnings, validation errors, and source metadata.
+POST /sources/{source_type}/refresh
+Refresh a source
+Trigger supported refresh; return status, timestamp, and errors. Do not fake success.
+GET /sources/status
+Source health/freshness
+Return live/imported/simulated/unavailable status, last attempt/success, and stale flags.
+GET /assets
+List assets
+Paginated/filterable assets.
+GET /vulnerabilities
+List findings
+Filter by CVSS, known exploitation, asset, criticality, status, and source.
+POST /risk/assess
+Run assessment
+Return assessment ID, EAL, VaR/CVaR where configured, drivers, sources, and assumptions.
+POST /scenarios/simulate
+Run scenario/stress test
+Accept control selections and scenario assumptions; return comparable metrics.
+POST /investments/optimize
+Optimize controls
+Accept budget/objective/constraints; return feasible controls, spend, residual risk, rationale, and status.
+GET /assessments/{id}
+Read assessment
+Return persisted results, provenance, model/config versions, and assumptions.
+GET /recommendations
+Read recommendations
+Return prioritized remediation and investment recommendations with rationale.
+GET /framework/mappings
+Read framework mapping
+Return mapped controls, evidence status, and potential gaps.
+GET /reports/{id}
+Export report
+Return supported CSV/PDF report or documented download response.
+8. UI and UX Requirements
+8.1 Navigation
+Provide clear navigation for Overview, Assets, Vulnerabilities, Risk Analysis, Scenarios & Stress Tests, Investments & Remediation, Data Sources/Monitoring, Governance Mapping, Assessment History, Reports, and Methodology. Existing navigation may be reorganized only as needed to incorporate these capabilities.
+8.2 Executive View
+Total assessed assets/services and important risk findings.
+Baseline and residual financial exposure, EAL, and VaR/CVaR with confidence levels.
+Highest-impact assets and business services.
+Investment budget, proposed spend, estimated loss reduction, and ROI/ROSI assumptions.
+Material risk changes since the previous assessment and source freshness.
+Priority recommendations and potential framework coverage gaps.
+8.3 Technical View
+Filterable/sortable asset and vulnerability tables with exploitation and exposure indicators.
+Risk-driver and ML prediction details, including model/data limitations.
+Source connection status, timestamps, and stale-data warnings.
+Control maturity, effectiveness assumptions, scenario settings, and stress-test results.
+Remediation recommendations with evidence, rationale, and status.
+8.4 Interaction and Accessibility
+Every chart has a title, labels, units, legend where relevant, and a short metric explanation.
+Clearly differentiate observed data, imported data, synthetic assumptions, and predictions.
+Provide loading, empty, success, warning, stale-data, and error states.
+Ensure every button, filter, form, navigation item, and export action works as advertised.
+Support responsive laptop/mobile layouts, keyboard operation, semantic headings, accessible labels, and readable contrast.
+Avoid hardcoded dashboard values that are not connected to application data.
+9. Non-Functional Requirements
+Area
+Requirement
+Performance
+For intended small prototype datasets, common dashboard/API operations should generally complete within about two seconds on a typical development machine, excluding large uploads and model training.
+Reliability
+Invalid inputs return actionable errors. Failed refreshes or optimization runs do not overwrite the last valid assessment.
+Security
+Validate upload type/size, reject executable files, parameterize database operations, keep secrets in environment variables, and never commit secrets.
+Privacy
+Use synthetic/anonymized demo data; minimize personal data and never ingest passwords, private keys, or credentials in CSVs.
+Explainability
+Show major inputs, formulas, model version, source metadata, assumptions, and interpretation limits.
+Reproducibility
+Record source dates, dataset hash/version, model version, configuration, assumptions, and simulation seed where applicable.
+Accessibility
+Use readable contrast, keyboard-operable controls, semantic headings, and accessible labels.
+Maintainability
+Separate API routes, services, ingestion adapters, risk calculations, model code, persistence, and frontend components.
+Auditability
+Preserve assessment history, source provenance, change reasons, and framework mapping rationale.
+Integration honesty
+Display actual connector state; distinguish live, imported, simulated, unavailable, and failed sources.
+10. Security and Safety Boundaries
+The platform is decision support only and must not automatically change firewall, endpoint, identity, cloud, or production settings.
+Do not ingest live credentials, private keys, passwords, or secrets in uploaded data.
+Use a safe upload directory and reject executable or unsupported file types.
+If authentication is added, protect private assessments with secure session/token handling and authorization checks.
+Use synthetic or anonymized business data for demonstrations.
+Show a disclaimer that all risk, financial, optimization, and framework-coverage outputs are estimates requiring qualified review.
+Do not claim that a known-exploited vulnerability means the organization's asset is compromised.
+Do not claim compliance certification or validated real-world incident probability without adequate evidence.
+11. Test Strategy and Acceptance Criteria
+11.1 Required Test Groups
+Repository setup: verify documented dependency installation and startup of frontend, backend, and database.
+Ingestion: test valid, malformed, empty, missing-column, duplicate, oversized, and invalid-value files.
+Asset/vulnerability operations: test read/write lifecycle where supported, filters, sorting, and explicit asset mapping.
+Provenance: verify source, timestamp, version/hash, and observed/user-provided/synthetic labels.
+Monitoring: import changed data and verify new/resolved/changed findings, stale warnings, and prior/current risk comparison.
+Risk engine: verify EAL against hand calculations and VaR/CVaR against deterministic distributions.
+ML: verify target definition, held-out evaluation, version metadata, unavailable-model behavior, and no unsupported claims.
+Business impact: verify downtime calculations, units, and no double-counting rules.
+Control maturity: verify maturity and effectiveness are distinct fields and mappings are documented.
+Scenarios/stress tests: vary frequency, effectiveness, and severity; verify derived metrics change consistently.
+Optimizer: test zero, small, normal, and infeasible budgets; confirm selected spend never exceeds budget.
+Recommendations: verify rationale, cost/impact where known, priorities, and separation between recommended and executed actions.
+Framework mapping: test mapped, unmapped, missing-evidence, and review-required states.
+Persistence/export: verify assessments, versions, assumptions, history, and supported CSV/PDF exports.
+End-to-end: complete import → assess → scenario/stress test → optimize → compare → report using reproducible sample data.
+UX: verify major controls, errors, keyboard use, contrast, and responsive layouts.
+11.2 Acceptance Criteria
+The documented frontend and backend start successfully in the supported environment.
+Supported sample CSVs import; invalid records are clearly reported.
+The vulnerability view includes source-attributed metadata and asset linkage.
+EAL matches hand-calculated values; VaR/CVaR expose confidence level, horizon, method, and assumptions.
+Changed source data can trigger or request reassessment and show meaningful risk changes.
+Connector status is truthful and data freshness is visible.
+ML target, data source, metrics, model version, and limitations are documented, or a rule-based fallback is explicitly labeled.
+Downtime/business-impact assumptions affect risk results consistently.
+Control maturity and stress testing produce explainable comparisons.
+The optimizer returns a feasible portfolio within budget or explains infeasibility.
+Recommendations show rationale and available cost/impact details.
+Framework mapping identifies potential gaps without claiming certification.
+Historical assessments and supported exports work.
+Repeated runs with the same inputs/configuration/seed are reproducible.
+The end-to-end demo can be repeated without editing source code.
+12. Data Sources and Assumptions
+Source
+Use
+Important limitation
+NVD
+CVE/CVSS and vulnerability metadata.
+Severity is not the same as exploit probability or financial loss.
+CISA KEV
+Known-exploited vulnerability indicator.
+A KEV match does not prove that a particular organization is compromised.
+CIC-IDS2017 (optional)
+Labeled traffic classification experiment where suitable.
+Not a source of organizational asset value or verified financial-loss labels.
+Organizational sources
+Assets, SIEM/IAM/EDR/CSPM signals, service information, control status.
+Availability depends on authorized access, APIs, permissions, and data quality.
+User-provided/synthetic business data
+Asset values, downtime costs, event frequency, loss magnitude, control costs/effectiveness.
+Must be clearly labeled as assumed or synthetic and not presented as measured fact.
+13. Risks, Limitations, and Mitigations
+Risk / limitation
+Potential impact
+Mitigation
+No verified financial-loss labels
+Financial estimates may not represent real outcomes.
+Use transparent assumptions and scenario analysis; do not claim validated loss prediction.
+Heterogeneous source formats
+Incorrect joins or misleading comparisons.
+Use explicit schemas, adapter normalization, provenance, and mapping rules.
+No access to enterprise APIs
+Live integrations cannot be demonstrated.
+Use clearly labeled CSV/sample adapters; report live connections as unavailable.
+Stale vulnerability/threat data
+Risk prioritization may be outdated.
+Track retrieval dates, freshness thresholds, refresh status, and stale warnings.
+Synthetic control effectiveness
+Risk reduction may appear overly certain.
+Document assumptions, provide stress testing, and seek evidence.
+Overlapping controls
+Combined benefits may be overstated.
+Model overlap/dependencies or clearly disclose simplifications.
+Class imbalance or leakage in ML
+Misleading predictive metrics.
+Use held-out evaluation, suitable metrics, and leakage checks.
+Misinterpretation of VaR/CVaR
+Users may treat estimates as guarantees.
+Explain confidence, horizon, distribution, and tail interpretation.
+Framework mapping overclaim
+Users may infer certification or complete compliance.
+Use reviewable mappings and explicit evidence/gap statuses.
+Prototype scope creep
+Delivery delays and unstable core.
+Prioritize the end-to-end core; stage optional live integrations and advanced objectives.
+14. Implementation Milestones
+Milestone
+Focus
+Definition of done
+M1 — Baseline audit
+Inspect existing repository and documents.
+Feature traceability matrix identifies implemented, partial, missing, and broken requirements.
+M2 — Core stabilization
+Preserve and verify data import, assets, vulnerabilities, risk calculations, scenarios, optimizer, and reports.
+Core workflow passes existing and added regression tests.
+M3 — Data/source layer
+Normalize ingestion, provenance, source status, refresh, and change detection.
+Sample imports and refresh workflow show source status and changes.
+M4 — Expanded risk engine
+Business impact, downtime, control maturity, and stress testing.
+Known-value tests pass and assumptions are documented.
+M5 — Prediction and recommendations
+ML evaluation/fallback, risk drivers, remediation, and investment explanations.
+Target and metrics are documented; recommendations are traceable.
+M6 — Governance and dashboards
+Executive/technical views and framework mapping.
+Mapping gaps and dashboards work with real application data.
+M7 — QA and delivery
+End-to-end tests, documentation, reproducible demo, exports.
+Acceptance criteria are verified or explicitly marked blocked with evidence.
+15. Future Enhancements
+Production-grade authenticated users, role-based access, and multi-organization support.
+PostgreSQL and scalable background scheduling where justified.
+Production connectors for SIEM, EDR, IAM, CSPM, vulnerability scanners, and threat-intelligence providers.
+More advanced probabilistic frequency/severity models, uncertainty intervals, and Bayesian updates.
+Sensitivity analysis for control effectiveness and dependency-aware optimization.
+Multi-year ROI, discounting, lifecycle costs, and approval workflows.
+Expanded framework mappings and evidence lifecycle management.
+Production monitoring, backups, deployment hardening, and independent security review.
+16. Final Product Definition
+The expanded prototype is acceptable when a user can import or refresh supported cybersecurity and business data; inspect source-attributed assets, vulnerabilities, and threat signals; quantify and explain financial risk; account for business impact and downtime; assess control maturity; run what-if and stress-test scenarios; receive prioritized remediation and investment recommendations; optimize a control portfolio within budget; compare baseline and recommended outcomes; review potential framework gaps; and export a reproducible report.
+The system must clearly distinguish measured or imported data, user-provided assumptions, synthetic examples, model predictions, and unavailable integrations. All financial and risk outputs must be labeled as estimates, with formulas, source dates, assumptions, model/configuration versions, and limitations visible.
+This PRD defines intended requirements and acceptance tests. Feature completion must be reported only after inspecting the implementation and recording actual test evidence.
+Appendix A. Requirement Traceability Summary
+Abstract / master-prompt theme
+Covered by requirements
+Centralized quantitative risk platform
+FR-01 to FR-07; FR-29 to FR-30
+Vulnerability, SIEM, IAM, EDR, CSPM, asset, and threat data
+FR-02 to FR-05; FR-22 to FR-23; Section 5.2
+AI/ML risk drivers and emerging risks
+FR-08 to FR-09; FR-24; Section 5.4
+EAL, VaR/CVaR and financial exposure
+FR-10 to FR-11; Section 5.5
+Control effectiveness, maturity, what-if and stress testing
+FR-12 to FR-13; FR-26 to FR-27; Sections 5.7–5.8
+Budget-constrained optimization and ROSI
+FR-14 to FR-16; Section 5.10
+Business impact and operational downtime
+FR-25; Section 5.6
+Remediation recommendations
+FR-28; Section 5.9
+Executive and technical dashboards
+FR-29 to FR-30; Section 8
+Governance and compliance mapping
+FR-31; Section 5.11
+Reproducibility, tests, history and exports
+FR-17 to FR-20; FR-33; Sections 9 and 11

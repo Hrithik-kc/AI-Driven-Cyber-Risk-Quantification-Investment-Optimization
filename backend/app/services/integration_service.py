@@ -239,13 +239,21 @@ def get_source_health(db: Session, source_id: str) -> dict[str, Any]:
         except Exception:
             cfg = {}
 
-    adapter = create_adapter(
-        source_id=rec.source_id,
-        source_type=rec.source_type,
-        name=rec.name,
-        config=cfg,
-    )
-    health_result = adapter.test_connection()
+    try:
+        adapter = create_adapter(
+            source_id=rec.source_id,
+            source_type=rec.source_type,
+            name=rec.name,
+            config=cfg,
+        )
+        health_result = adapter.test_connection()
+    except Exception as e:
+        health_result = {
+            "success": False,
+            "latency_ms": 0.0,
+            "message": f"Adapter initialization failed: {str(e)}",
+            "details": {"error": str(e), "is_mock": False},
+        }
 
     return {
         "source_id": rec.source_id,

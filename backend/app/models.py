@@ -392,3 +392,59 @@ class RiskRefreshRecord(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
     )
+
+
+class ScenarioRecord(Base):
+    """Stores user-defined what-if risk scenarios and parameters (FR-12).
+
+    Persists enabled/disabled control portfolios, parameter overrides,
+    and simulated financial risk deltas for reproducibility.
+    """
+
+    __tablename__ = "saved_scenarios"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scenario_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    baseline_assessment_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("assessments.id"), nullable=True, index=True)
+    control_ids_enabled: Mapped[str] = mapped_column(Text, default="[]", nullable=False)  # JSON list
+    control_ids_disabled: Mapped[str] = mapped_column(Text, default="[]", nullable=False)  # JSON list
+    parameter_overrides: Mapped[str] = mapped_column(Text, default="{}", nullable=False)  # JSON dict
+    simulation_results: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON dict
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class ModelDriftRecord(Base):
+    """Tracks ML model feature and prediction drift evaluations over time (FR-24).
+
+    Maintains baseline statistics vs current inference distribution metrics,
+    Kolmogorov-Smirnov & PSI drift scores, and performance evaluation metrics.
+    """
+
+    __tablename__ = "model_drift_evaluations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    eval_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    model_version: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    sample_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    feature_drift_scores: Mapped[str] = mapped_column(Text, nullable=False)  # JSON dict of per-feature PSI/KS
+    prediction_drift_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    drift_detected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    drift_level: Mapped[str] = mapped_column(String(30), default="none", nullable=False)  # none | low | moderate | critical
+    performance_metrics: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON dict of R2, MAE, RMSE if ground truth
+    has_ground_truth: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="completed", nullable=False)  # completed | warning | critical
+    warnings: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list
+    evaluated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+

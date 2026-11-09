@@ -69,6 +69,7 @@ def list_assessments_endpoint(
 
 
 @router.get("/summary")
+@router.get("/portfolio")
 def get_maturity_summary_endpoint(
     db: Session = Depends(get_db),
 ):

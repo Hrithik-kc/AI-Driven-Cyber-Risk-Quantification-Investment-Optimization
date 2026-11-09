@@ -93,7 +93,7 @@ def test_get_control_maturity_history():
 
 
 def test_get_maturity_summary():
-    """Verify enterprise summary endpoint."""
+    """Verify enterprise summary and portfolio endpoints."""
     resp = client.get("/api/maturity/summary")
     assert resp.status_code == 200
     data = resp.json()
@@ -101,6 +101,11 @@ def test_get_maturity_summary():
     assert "average_maturity" in data
     assert "distribution" in data
     assert "disclaimer" in data
+
+    # Verify /api/maturity/portfolio alias
+    port_resp = client.get("/api/maturity/portfolio")
+    assert port_resp.status_code == 200
+    assert port_resp.json()["total_assessed_controls"] == data["total_assessed_controls"]
 
 
 def test_delete_maturity_assessment():

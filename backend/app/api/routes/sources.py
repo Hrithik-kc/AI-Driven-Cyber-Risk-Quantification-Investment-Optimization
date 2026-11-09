@@ -175,6 +175,92 @@ def trigger_ingest_endpoint(
         raise HTTPException(status_code=500, detail=f"Source ingestion failed: {str(e)}")
 
 
+@router.get("/health/summary")
+@router.get("/status")
+def get_sources_overall_health_endpoint(
+    db: Session = Depends(get_db),
+):
+    """Retrieve health and connectivity status summary across all configured security sources (FR-22, FR-32)."""
+    sources = list_sources(db=db)
+    connected_count = 0
+    disconnected_count = 0
+    error_count = 0
+
+    summaries = []
+    for s in sources:
+        try:
+            health = get_source_health(db=db, source_id=s["source_id"])
+            st = health.get("status", "disconnected")
+            lat = health.get("latency_ms", 0.0)
+            is_mock_val = health.get("details", {}).get("is_mock", False)
+        except Exception:
+            st = "error"
+            lat = 0.0
+            is_mock_val = False
+
+        if st == "connected":
+            connected_count += 1
+        elif st == "error":
+            error_count += 1
+        else:
+            disconnected_count += 1
+
+        summaries.append({
+            "source_id": s["source_id"],
+            "name": s["name"],
+            "source_type": s["source_type"],
+            "status": st,
+            "latency_ms": lat,
+            "is_mock": is_mock_val,
+        })
+
+    return {
+        "total_sources": len(sources),
+        "connected_count": connected_count,
+        "disconnected_count": disconnected_count,
+        "error_count": error_count,
+        "sources": summaries,
+    }
+
+
+@router.post("/{source_type}/refresh")
+def refresh_sources_by_type_endpoint(
+    source_type: str = Path(..., description="Target source type to refresh: siem, iam, edr, cspm"),
+    db: Session = Depends(get_db),
+):
+    """Trigger ingestion synchronization for all active sources of the given type (PRD Section 7.1)."""
+    matching = list_sources(db=db, enabled=True, source_type=source_type.lower())
+    if not matching:
+        # Check if any sources exist of that type regardless of enabled
+        all_of_type = list_sources(db=db, source_type=source_type.lower())
+        if not all_of_type:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No security sources found configured for source type '{source_type}'.",
+            )
+        return {
+            "source_type": source_type,
+            "status": "skipped",
+            "message": f"All configured '{source_type}' sources are currently disabled.",
+            "refreshed_sources": 0,
+        }
+
+    results = []
+    for s in matching:
+        try:
+            res = ingest_from_source(db=db, source_id=s["source_id"])
+            results.append({"source_id": s["source_id"], "status": "success", "result": res})
+        except Exception as e:
+            results.append({"source_id": s["source_id"], "status": "error", "error": str(e)})
+
+    return {
+        "source_type": source_type,
+        "status": "completed",
+        "refreshed_sources": len(results),
+        "details": results,
+    }
+
+
 @router.get("/{id}/history")
 def get_source_history_endpoint(
     id: str = Path(..., description="Source ID or primary key"),

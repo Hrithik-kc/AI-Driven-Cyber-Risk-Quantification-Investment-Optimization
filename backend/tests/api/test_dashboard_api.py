@@ -1,8 +1,9 @@
-"""API integration tests for Executive and Technical Dashboards (FR-29 & FR-30).
+"""API integration tests for General, Executive, and Technical Dashboards (FR-01, FR-29, & FR-30).
 
 Covers:
-- GET /api/dashboard/executive (metrics, ROSI, spend, risk reduction, handling)
-- GET /api/dashboard/technical (pagination, telemetry, freshness, assumptions)
+- GET /api/dashboard/overview (FR-01 inventory, priority findings, tail-risk, recent assessments)
+- GET /api/dashboard/executive (FR-29 financial metrics, service/criticality breakdown, ROSI, spend)
+- GET /api/dashboard/technical (FR-30 telemetry, freshness, risk drivers, recommendations, dependency tree)
 - GET /api/dashboard (combined overview)
 """
 
@@ -12,14 +13,42 @@ from backend.app.main import app
 client = TestClient(app)
 
 
+def test_overview_dashboard_endpoint():
+    """Verify FR-01 Overview dashboard returns inventory counts, priority findings, and recent assessments."""
+    resp = client.get("/api/dashboard/overview")
+    assert resp.status_code == 200
+    data = resp.json()
+
+    assert data["status"] == "success"
+    assert "inventory_summary" in data
+    assert "risk_quantification" in data
+    assert "priority_findings" in data
+    assert "recent_assessments" in data
+
+    inv = data["inventory_summary"]
+    assert "total_assets" in inv
+    assert "critical_assets" in inv
+    assert "total_business_services" in inv
+    assert "total_vulnerabilities" in inv
+    assert "severity_breakdown" in inv
+
+    rq = data["risk_quantification"]
+    assert "baseline_eal" in rq
+    assert "var_95" in rq
+    assert "cvar_95" in rq
+
+
 def test_executive_dashboard_endpoint():
-    """Verify executive dashboard returns structured risk metrics from actual DB records."""
+    """Verify FR-29 executive dashboard returns financial metrics, service breakdowns, and ROSI."""
     resp = client.get("/api/dashboard/executive")
     assert resp.status_code == 200
     data = resp.json()
     assert "metrics" in data
     assert "timestamp" in data
     assert "status" in data
+    assert "risk_by_service" in data
+    assert "risk_by_criticality" in data
+    assert "top_enterprise_exposures" in data
 
     metrics = data["metrics"]
     assert "baseline_eal" in metrics
@@ -36,13 +65,16 @@ def test_executive_dashboard_endpoint():
 
 
 def test_technical_dashboard_endpoint_structure():
-    """Verify technical dashboard returns asset telemetry, vulnerabilities, freshness, assumptions."""
+    """Verify FR-30 technical dashboard returns telemetry, freshness, drivers, and dependencies."""
     resp = client.get("/api/dashboard/technical")
     assert resp.status_code == 200
     data = resp.json()
 
     assert "assets" in data
     assert "vulnerabilities" in data
+    assert "risk_drivers" in data
+    assert "actionable_recommendations" in data
+    assert "dependency_tree" in data
     assert "data_source_freshness" in data
     assert "scenario_assumptions" in data
     assert "pagination" in data
@@ -76,6 +108,7 @@ def test_general_dashboard_overview():
     resp = client.get("/api/dashboard")
     assert resp.status_code == 200
     data = resp.json()
+    assert "overview" in data
     assert "executive" in data
     assert "technical_summary" in data
     assert "timestamp" in data

@@ -85,6 +85,62 @@ def get_executive_dashboard(
         RecommendationRecord.execution_status.in_(["recommended", "pending", "in_progress"])
     ).count()
 
+    # 5. Risk Breakdown by Business Service (FR-29)
+    services = db.query(BusinessServiceRecord).filter(BusinessServiceRecord.is_current.is_(True)).all()
+    all_assets = db.query(AssetRecord).filter(AssetRecord.is_current.is_(True)).all()
+    total_asset_val = sum(a.asset_value_inr for a in all_assets) if all_assets else 1.0
+
+    service_breakdown = []
+    for s in services:
+        s_assets = [a for a in all_assets if a.service_id == s.service_id]
+        s_val = sum(a.asset_value_inr for a in s_assets)
+        s_prop = s_val / total_asset_val if total_asset_val > 0 else 0.0
+        service_breakdown.append({
+            "service_id": s.service_id,
+            "name": s.name,
+            "criticality": s.criticality,
+            "asset_count": len(s_assets),
+            "asset_value_inr": s_val,
+            "allocated_eal": round(baseline_eal * s_prop, 2),
+            "allocated_residual_eal": round(residual_eal * s_prop, 2),
+            "percentage_of_total_risk": round(s_prop * 100.0, 2),
+        })
+
+    # 6. Risk Breakdown by Asset Criticality (FR-29)
+    crit_order = ["Critical", "High", "Medium", "Low"]
+    criticality_breakdown = []
+    for crit in crit_order:
+        c_assets = [a for a in all_assets if a.criticality.lower() == crit.lower()]
+        c_val = sum(a.asset_value_inr for a in c_assets)
+        c_prop = c_val / total_asset_val if total_asset_val > 0 else 0.0
+        criticality_breakdown.append({
+            "criticality": crit,
+            "asset_count": len(c_assets),
+            "total_value_inr": c_val,
+            "allocated_eal": round(baseline_eal * c_prop, 2),
+            "percentage_of_total_risk": round(c_prop * 100.0, 2),
+        })
+
+    # 7. Top Enterprise Risk Exposures (FR-29)
+    top_assets = (
+        db.query(AssetRecord)
+        .filter(AssetRecord.is_current.is_(True))
+        .order_by(AssetRecord.criticality.desc(), AssetRecord.internet_exposed.desc(), AssetRecord.asset_value_inr.desc())
+        .limit(5)
+        .all()
+    )
+    top_exposures = [
+        {
+            "asset_id": a.asset_id,
+            "criticality": a.criticality,
+            "internet_exposed": a.internet_exposed,
+            "service_id": a.service_id,
+            "asset_value_inr": a.asset_value_inr,
+            "allocated_risk_eal": round(baseline_eal * (a.asset_value_inr / total_asset_val if total_asset_val > 0 else 0.0), 2),
+        }
+        for a in top_assets
+    ]
+
     return {
         "status": "success",
         "generated_at": now.isoformat(),
@@ -155,6 +211,9 @@ def get_executive_dashboard(
                 "status": rosi_calc["status"],
             },
         },
+        "risk_by_service": service_breakdown,
+        "risk_by_criticality": criticality_breakdown,
+        "top_enterprise_exposures": top_exposures,
         "exposure_summary": {
             "critical_assets_count": critical_assets_count,
             "kev_vulnerabilities_count": kev_vulns_count,
@@ -298,6 +357,63 @@ def get_technical_dashboard(
         for da in downtime_assumptions
     ]
 
+    # 5. Technical Risk Drivers (FR-30)
+    critical_vulns = (
+        db.query(VulnerabilityRecord)
+        .filter(VulnerabilityRecord.is_current.is_(True))
+        .order_by(VulnerabilityRecord.known_exploited.desc(), VulnerabilityRecord.cvss_score.desc())
+        .limit(10)
+        .all()
+    )
+    risk_drivers = [
+        {
+            "cve_id": cv.cve_id,
+            "asset_id": cv.asset_id,
+            "cvss_score": cv.cvss_score,
+            "known_exploited": cv.known_exploited,
+            "status": cv.status,
+            "driver_type": "Exploitable Vulnerability" if cv.known_exploited else "High Severity Finding",
+        }
+        for cv in critical_vulns
+    ]
+
+    # 6. Actionable Recommendations Prioritization Summary (FR-30)
+    top_recs = (
+        db.query(RecommendationRecord)
+        .order_by(RecommendationRecord.priority_score.desc())
+        .limit(10)
+        .all()
+    )
+    recs_summary = [
+        {
+            "id": r.id,
+            "recommendation_id": r.recommendation_id,
+            "title": r.title,
+            "priority": r.priority,
+            "priority_score": r.priority_score,
+            "action_type": r.action_type,
+            "target_cve_id": r.target_cve_id,
+            "target_asset_id": r.target_asset_id,
+            "execution_status": r.execution_status,
+        }
+        for r in top_recs
+    ]
+
+    # 7. Asset-Service Dependency Relationships (FR-30)
+    services_list = db.query(BusinessServiceRecord).filter(BusinessServiceRecord.is_current.is_(True)).all()
+    dependency_tree = []
+    for s in services_list:
+        service_asset_ids = [a.asset_id for a in db.query(AssetRecord).filter(AssetRecord.service_id == s.service_id).all()]
+        dependency_tree.append({
+            "service_id": s.service_id,
+            "service_name": s.name,
+            "criticality": s.criticality,
+            "owner": s.owner,
+            "dependencies": s.dependencies.split(",") if s.dependencies else [],
+            "mapped_asset_count": len(service_asset_ids),
+            "asset_ids": service_asset_ids,
+        })
+
     return {
         "status": "success",
         "generated_at": now.isoformat(),
@@ -312,10 +428,101 @@ def get_technical_dashboard(
         "assets_telemetry": asset_items,
         "vulnerabilities": vuln_items,
         "vulnerabilities_telemetry": vuln_items,
+        "risk_drivers": risk_drivers,
+        "actionable_recommendations": recs_summary,
+        "dependency_tree": dependency_tree,
         "data_source_freshness": list(sources_summary.values()),
         "data_sources_freshness": list(sources_summary.values()),
         "scenario_assumptions": {
             "incident_scenarios": scenarios,
             "downtime_assumptions": downtime_configs,
         },
+    }
+
+
+def get_overview_dashboard(db: Session) -> dict[str, Any]:
+    """Compile General Overview Dashboard metrics (FR-01).
+
+    Includes asset counts, service counts, vulnerability severity breakdown,
+    priority findings, baseline risk metrics, and recent assessments.
+    """
+    now = datetime.now(timezone.utc)
+
+    # Asset counts
+    total_assets = db.query(AssetRecord).filter(AssetRecord.is_current.is_(True)).count()
+    critical_assets = db.query(AssetRecord).filter(
+        AssetRecord.is_current.is_(True),
+        AssetRecord.criticality == "Critical"
+    ).count()
+
+    # Service counts
+    total_services = db.query(BusinessServiceRecord).filter(BusinessServiceRecord.is_current.is_(True)).count()
+
+    # Vulnerability breakdown
+    all_vulns = db.query(VulnerabilityRecord).filter(VulnerabilityRecord.is_current.is_(True)).all()
+    crit_vulns = sum(1 for v in all_vulns if (v.cvss_score or 0) >= 9.0)
+    high_vulns = sum(1 for v in all_vulns if 7.0 <= (v.cvss_score or 0) < 9.0)
+    med_vulns = sum(1 for v in all_vulns if 4.0 <= (v.cvss_score or 0) < 7.0)
+    low_vulns = sum(1 for v in all_vulns if (v.cvss_score or 0) < 4.0)
+    kev_vulns = sum(1 for v in all_vulns if v.known_exploited)
+
+    # Latest assessment and tail risk
+    latest_assessment = db.query(Assessment).order_by(Assessment.timestamp.desc()).first()
+    recent_assessments = [
+        {
+            "id": a.id,
+            "timestamp": a.timestamp.isoformat() if a.timestamp else None,
+            "eal": round(a.eal, 2),
+            "var_95": round(a.var_95, 2),
+            "cvar_95": round(a.cvar_95, 2),
+            "lef": round(a.lef, 4),
+            "lm_mean": round(a.lm_mean, 2),
+        }
+        for a in db.query(Assessment).order_by(Assessment.timestamp.desc()).limit(5).all()
+    ]
+
+    # Priority findings
+    priority_findings = (
+        db.query(VulnerabilityRecord)
+        .filter(VulnerabilityRecord.is_current.is_(True))
+        .order_by(VulnerabilityRecord.known_exploited.desc(), VulnerabilityRecord.cvss_score.desc())
+        .limit(5)
+        .all()
+    )
+
+    return {
+        "status": "success",
+        "generated_at": now.isoformat(),
+        "timestamp": now.isoformat(),
+        "inventory_summary": {
+            "total_assets": total_assets,
+            "critical_assets": critical_assets,
+            "total_business_services": total_services,
+            "total_vulnerabilities": len(all_vulns),
+            "known_exploited_vulnerabilities": kev_vulns,
+            "severity_breakdown": {
+                "critical": crit_vulns,
+                "high": high_vulns,
+                "medium": med_vulns,
+                "low": low_vulns,
+            },
+        },
+        "risk_quantification": {
+            "latest_assessment_id": latest_assessment.id if latest_assessment else None,
+            "baseline_eal": round(latest_assessment.eal, 2) if latest_assessment else 0.0,
+            "var_95": round(latest_assessment.var_95, 2) if latest_assessment else 0.0,
+            "cvar_95": round(latest_assessment.cvar_95, 2) if latest_assessment else 0.0,
+            "unit": "INR/year",
+        },
+        "priority_findings": [
+            {
+                "cve_id": pf.cve_id,
+                "asset_id": pf.asset_id,
+                "cvss_score": pf.cvss_score,
+                "known_exploited": pf.known_exploited,
+                "status": pf.status,
+            }
+            for pf in priority_findings
+        ],
+        "recent_assessments": recent_assessments,
     }

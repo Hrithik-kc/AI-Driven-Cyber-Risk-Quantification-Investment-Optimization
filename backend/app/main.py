@@ -34,6 +34,10 @@ from backend.app.api.routes.methodology import router as methodology_router
 from backend.app.api.routes.monitoring import router as monitoring_router
 from backend.app.api.routes.sources import router as sources_router
 from backend.app.api.routes.risk_refresh import router as risk_refresh_router
+from backend.app.api.routes.vulnerabilities import router as vulnerabilities_router
+from backend.app.api.routes.assets import router as assets_router
+from backend.app.api.routes.scenarios import router as scenarios_router
+from backend.app.api.routes.ml_drift import router as ml_drift_router
 
 
 # ---------------------------------------------------------------------------
@@ -151,6 +155,10 @@ app.include_router(methodology_router)
 app.include_router(monitoring_router)
 app.include_router(sources_router)
 app.include_router(risk_refresh_router)
+app.include_router(vulnerabilities_router)
+app.include_router(assets_router)
+app.include_router(scenarios_router)
+app.include_router(ml_drift_router)
 
 
 # ---------------------------------------------------------------------------
@@ -595,6 +603,20 @@ def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
             status_code=500,
             detail=f"Optimization failed: {type(e).__name__}: {str(e)}",
         )
+
+
+@app.get("/sources/status", tags=["integrations"])
+@app.get("/api/sources/status", tags=["integrations"])
+def sources_status_alias(db: Session = Depends(get_db)):
+    from backend.app.api.routes.sources import get_sources_overall_health_endpoint
+    return get_sources_overall_health_endpoint(db=db)
+
+
+@app.post("/sources/{source_type}/refresh", tags=["integrations"])
+@app.post("/api/sources/{source_type}/refresh", tags=["integrations"])
+def sources_refresh_alias(source_type: str, db: Session = Depends(get_db)):
+    from backend.app.api.routes.sources import refresh_sources_by_type_endpoint
+    return refresh_sources_by_type_endpoint(source_type=source_type, db=db)
 
 
 @app.get("/api/dashboard", response_model=list[AssessmentOut])

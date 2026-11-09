@@ -10,6 +10,10 @@ from backend.app.adapters.siem_sample import SiemSampleAdapter
 from backend.app.adapters.iam_sample import IamSampleAdapter
 from backend.app.adapters.edr_sample import EdrSampleAdapter
 from backend.app.adapters.cspm_sample import CspmSampleAdapter
+from backend.app.adapters.siem_wazuh import WazuhSiemAdapter
+from backend.app.adapters.iam_okta import OktaIamAdapter
+from backend.app.adapters.edr_crowdstrike import CrowdstrikeEdrAdapter
+from backend.app.adapters.cspm_awshub import AwsSecurityHubCspmAdapter
 
 
 class BaseSampleAdapter(SourceAdapter):
@@ -62,7 +66,18 @@ class BaseSampleAdapter(SourceAdapter):
         return raw_data.get("raw_records", [])
 
 
-_ADAPTER_REGISTRY: dict[str, Type[SourceAdapter]] = {
+_CONCRETE_ADAPTERS: dict[str, Type[SourceAdapter]] = {
+    SourceType.SIEM.value: WazuhSiemAdapter,
+    SourceType.IAM.value: OktaIamAdapter,
+    SourceType.EDR.value: CrowdstrikeEdrAdapter,
+    SourceType.CSPM.value: AwsSecurityHubCspmAdapter,
+    "wazuh": WazuhSiemAdapter,
+    "okta": OktaIamAdapter,
+    "crowdstrike": CrowdstrikeEdrAdapter,
+    "aws_security_hub": AwsSecurityHubCspmAdapter,
+}
+
+_SAMPLE_ADAPTERS: dict[str, Type[SourceAdapter]] = {
     SourceType.SIEM.value: SiemSampleAdapter,
     SourceType.IAM.value: IamSampleAdapter,
     SourceType.EDR.value: EdrSampleAdapter,
@@ -70,6 +85,14 @@ _ADAPTER_REGISTRY: dict[str, Type[SourceAdapter]] = {
     SourceType.ASSET_INVENTORY.value: BaseSampleAdapter,
     SourceType.THREAT_INTEL.value: BaseSampleAdapter,
     SourceType.CSV.value: BaseSampleAdapter,
+}
+
+_ADAPTER_REGISTRY: dict[str, Type[SourceAdapter]] = {
+    **_SAMPLE_ADAPTERS,
+    "wazuh": WazuhSiemAdapter,
+    "okta": OktaIamAdapter,
+    "crowdstrike": CrowdstrikeEdrAdapter,
+    "aws_security_hub": AwsSecurityHubCspmAdapter,
 }
 
 
@@ -97,13 +120,32 @@ def create_adapter(
     name: str,
     config: dict[str, Any] | None = None,
 ) -> SourceAdapter:
-    """Instantiate an adapter with the registered class."""
+    """Instantiate an adapter with the registered class.
+
+    If a specific vendor is requested (e.g. 'wazuh', 'okta', 'crowdstrike', 'aws_security_hub')
+    or 'vendor' is specified in config, instantiates the concrete vendor adapter.
+    Otherwise defaults to the sample adapter for standard simulation/testing.
+    """
     key = source_type.lower().strip()
-    cls = _ADAPTER_REGISTRY.get(key)
-    if not cls:
+    cfg = config or {}
+    vendor = (cfg.get("vendor") or cfg.get("provider") or "").lower().strip()
+    is_concrete = cfg.get("concrete", False) or cfg.get("live", False)
+
+    if key in ("wazuh", "okta", "crowdstrike", "aws_security_hub"):
+        cls = _CONCRETE_ADAPTERS[key]
+    elif vendor in ("wazuh", "okta", "crowdstrike", "aws_security_hub"):
+        cls = _CONCRETE_ADAPTERS[vendor]
+    elif is_concrete and key in _CONCRETE_ADAPTERS:
+        cls = _CONCRETE_ADAPTERS[key]
+    elif key in _SAMPLE_ADAPTERS:
+        cls = _SAMPLE_ADAPTERS[key]
+    elif key in _ADAPTER_REGISTRY:
+        cls = _ADAPTER_REGISTRY[key]
+    else:
         valid = sorted(get_supported_source_type_names())
         raise ValueError(f"Unsupported source_type '{source_type}'. Supported types: {valid}")
-    return cls(source_id=source_id, name=name, config=config or {})
+
+    return cls(source_id=source_id, name=name, config=cfg)
 
 
 def get_supported_source_type_names() -> list[str]:
