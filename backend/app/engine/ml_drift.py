@@ -33,12 +33,12 @@ def calculate_psi(
     if len(exp) == 0 or len(act) == 0:
         return 0.0, []
 
-    # Check if binary/categorical (e.g. is_kev)
-    unique_exp = np.unique(exp)
-    if len(unique_exp) <= 2:
+    # Check if binary/categorical (e.g. is_kev or discrete codes)
+    unique_vals = np.union1d(np.unique(exp), np.unique(act))
+    if len(unique_vals) <= 2:
         bin_records = []
         total_psi = 0.0
-        for val in [0.0, 1.0]:
+        for val in unique_vals:
             exp_prop = float(np.sum(exp == val)) / len(exp)
             act_prop = float(np.sum(act == val)) / len(act)
 
@@ -49,25 +49,36 @@ def calculate_psi(
             bin_psi = (act_prop - exp_prop) * math.log(act_prop / exp_prop)
             total_psi += bin_psi
             bin_records.append({
-                "bin_label": f"Category {int(val)}",
+                "bin_label": f"Category {val:g}",
                 "expected_pct": round(exp_prop * 100.0, 2),
                 "actual_pct": round(act_prop * 100.0, 2),
                 "psi": round(bin_psi, 4),
             })
         return float(round(total_psi, 4)), bin_records
 
-    # Continuous feature: create quantile bin edges from expected distribution
-    percentiles = np.linspace(0, 100, num_bins + 1)
-    bin_edges = np.percentile(exp, percentiles)
+    # Handle zero-variance continuous feature in baseline
+    if np.ptp(exp) == 0:
+        act_min, act_max = float(np.min(act)), float(np.max(act))
+        exp_val = float(exp[0])
+        overall_min = min(exp_val, act_min)
+        overall_max = max(exp_val, act_max)
+        if overall_min == overall_max:
+            bin_edges = np.array([overall_min - 1.0, overall_max + 1.0])
+        else:
+            bin_edges = np.linspace(overall_min - 1e-4, overall_max + 1e-4, num_bins + 1)
+    else:
+        # Continuous feature: create quantile bin edges from expected distribution
+        percentiles = np.linspace(0, 100, num_bins + 1)
+        bin_edges = np.percentile(exp, percentiles)
 
-    # Ensure strictly increasing edges by adding tiny jitter if needed
-    for i in range(1, len(bin_edges)):
-        if bin_edges[i] <= bin_edges[i - 1]:
-            bin_edges[i] = bin_edges[i - 1] + 1e-5
+        # Ensure strictly increasing edges by adding tiny jitter if needed
+        for i in range(1, len(bin_edges)):
+            if bin_edges[i] <= bin_edges[i - 1]:
+                bin_edges[i] = bin_edges[i - 1] + 1e-5
 
-    # Extend lowest and highest to cover full actual range
-    bin_edges[0] = min(bin_edges[0], float(np.min(act))) - 1e-5
-    bin_edges[-1] = max(bin_edges[-1], float(np.max(act))) + 1e-5
+        # Extend lowest and highest to cover full actual range
+        bin_edges[0] = min(bin_edges[0], float(np.min(act))) - 1e-5
+        bin_edges[-1] = max(bin_edges[-1], float(np.max(act))) + 1e-5
 
     exp_counts, _ = np.histogram(exp, bins=bin_edges)
     act_counts, _ = np.histogram(act, bins=bin_edges)

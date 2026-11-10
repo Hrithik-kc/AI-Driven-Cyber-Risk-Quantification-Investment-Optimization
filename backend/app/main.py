@@ -10,17 +10,21 @@ _repo_root = Path(__file__).resolve().parent.parent.parent
 if str(_repo_root) not in sys.path:
     sys.path.insert(0, str(_repo_root))
 
+import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.database import get_db, init_db
 from backend.app.models import Assessment, Control
 from backend.app.engine.math_engine import run_monte_carlo, optimize_investments
+from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.risk import router as ml_router
 from backend.app.api.routes.reports import router as reports_router
 from backend.app.api.routes.data_upload import router as data_upload_router
@@ -38,6 +42,13 @@ from backend.app.api.routes.vulnerabilities import router as vulnerabilities_rou
 from backend.app.api.routes.assets import router as assets_router
 from backend.app.api.routes.scenarios import router as scenarios_router
 from backend.app.api.routes.ml_drift import router as ml_drift_router
+from backend.app.api.routes.auth import router as auth_router
+from backend.app.api.routes.users import router as users_router
+from backend.app.api.routes.tenants import router as tenants_router
+from backend.app.api.routes.webhooks import router as webhooks_router
+
+logger = logging.getLogger("cyber_risk.api")
+
 
 
 # ---------------------------------------------------------------------------
@@ -133,15 +144,70 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow the React dev server (Vite) to talk to us
+# ---------------------------------------------------------------------------
+# Security & Reliability Middleware
+# ---------------------------------------------------------------------------
+
+# Configurable CORS origins (prevent insecure wildcard with credentials)
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "").strip()
+if _raw_origins == "*":
+    _allowed_origins = ["*"]
+    _allow_credentials = False
+elif _raw_origins:
+    _allowed_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+    _allow_credentials = True
+else:
+    # Standard development origins for Next.js and Vite
+    _allowed_origins = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+    ]
+    _allow_credentials = True
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=_allowed_origins,
+    allow_credentials=_allow_credentials,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"],
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Enforce defense-in-depth HTTP response security headers."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    return response
+
+
+_MAX_REQUEST_SIZE = int(os.getenv("MAX_REQUEST_SIZE_BYTES", str(50 * 1024 * 1024)))  # 50 MB default
+
+
+@app.middleware("http")
+async def limit_request_size(request: Request, call_next):
+    """Reject payloads exceeding maximum allowed size to protect against memory exhaustion."""
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > _MAX_REQUEST_SIZE:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": f"Request payload exceeds maximum allowed size of {_MAX_REQUEST_SIZE} bytes."},
+                )
+        except ValueError:
+            pass
+    return await call_next(request)
+
+
+app.include_router(health_router)
 app.include_router(ml_router)
 app.include_router(reports_router)
 app.include_router(data_upload_router)
@@ -159,6 +225,11 @@ app.include_router(vulnerabilities_router)
 app.include_router(assets_router)
 app.include_router(scenarios_router)
 app.include_router(ml_drift_router)
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(tenants_router)
+app.include_router(webhooks_router)
+
 
 
 # ---------------------------------------------------------------------------
@@ -596,13 +667,12 @@ def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
         )
         return OptimizeResponse(**result)
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        from fastapi import HTTPException
+        logger.error("Optimization failed: %s", e)
         raise HTTPException(
             status_code=500,
-            detail=f"Optimization failed: {type(e).__name__}: {str(e)}",
+            detail="Optimization computation failed due to an internal error.",
         )
+
 
 
 @app.get("/sources/status", tags=["integrations"])

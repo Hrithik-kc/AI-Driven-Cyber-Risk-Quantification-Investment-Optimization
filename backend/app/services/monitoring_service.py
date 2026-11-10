@@ -201,6 +201,48 @@ def start_monitoring_run(
     - Persists execution tracking in MonitoringExecutionRecord.
     """
     now = datetime.now(timezone.utc)
+    target_source_id = source_id or "ALL"
+
+    # Auto-resolve stale executions older than 10 minutes
+    stale_cutoff = now - timedelta(minutes=10)
+    stale_runs = (
+        db.query(MonitoringExecutionRecord)
+        .filter(
+            MonitoringExecutionRecord.status == "running",
+            MonitoringExecutionRecord.started_at < stale_cutoff,
+        )
+        .all()
+    )
+    for sr in stale_runs:
+        sr.status = "timed_out"
+        sr.completed_at = now
+        sr.error_details = "Execution timed out (interrupted or exceeded execution limit)."
+    if stale_runs:
+        db.commit()
+
+    # Guard against concurrent duplicate monitoring runs on the same source within 5 minutes
+    recent_cutoff = now - timedelta(minutes=5)
+    active_run = (
+        db.query(MonitoringExecutionRecord)
+        .filter(
+            MonitoringExecutionRecord.source_id == target_source_id,
+            MonitoringExecutionRecord.status == "running",
+            MonitoringExecutionRecord.started_at >= recent_cutoff,
+        )
+        .first()
+    )
+    if active_run:
+        return {
+            "run_id": active_run.run_id,
+            "status": "in_progress",
+            "message": f"A monitoring collection run ({active_run.run_id}) is already actively executing for source '{target_source_id}'.",
+            "records_collected": 0,
+            "records_processed": 0,
+            "records_rejected": 0,
+            "alerts_created": 0,
+            "errors": [],
+        }
+
     run_id = f"RUN-{now.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6].upper()}"
 
     # Determine sources to monitor
@@ -222,7 +264,7 @@ def start_monitoring_run(
     # Create pending execution record
     exec_record = MonitoringExecutionRecord(
         run_id=run_id,
-        source_id=source_id or "ALL",
+        source_id=target_source_id,
         trigger_type=trigger_type,
         status="running",
         started_at=now,
@@ -232,6 +274,7 @@ def start_monitoring_run(
     )
     db.add(exec_record)
     db.commit()
+
 
     total_collected = 0
     total_processed = 0

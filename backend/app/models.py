@@ -28,6 +28,7 @@ class Assessment(Base):
     __tablename__ = "assessments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     timestamp: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
@@ -49,6 +50,7 @@ class Control(Base):
     __tablename__ = "controls"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     cost: Mapped[float] = mapped_column(Float, nullable=False)
     effectiveness: Mapped[float] = mapped_column(Float, nullable=False)
@@ -60,7 +62,9 @@ class Dataset(Base):
     __tablename__ = "datasets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     dataset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+
     dataset_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     source_name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -95,6 +99,7 @@ class AssetRecord(Base):
     __tablename__ = "assets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     asset_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False)
     criticality: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -115,6 +120,7 @@ class VulnerabilityRecord(Base):
     __tablename__ = "vulnerabilities"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     cve_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     asset_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     cvss_score: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -133,6 +139,7 @@ class IncidentAssumptionRecord(Base):
     __tablename__ = "incident_assumptions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     scenario_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     event_frequency_per_year: Mapped[float] = mapped_column(Float, nullable=False)
     loss_magnitude_inr: Mapped[float] = mapped_column(Float, nullable=False)
@@ -150,6 +157,7 @@ class BusinessServiceRecord(Base):
     __tablename__ = "business_services"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     service_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     criticality: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -168,6 +176,7 @@ class DowntimeAssumptionRecord(Base):
     __tablename__ = "downtime_assumptions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     scenario_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     service_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     asset_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
@@ -183,12 +192,14 @@ class DowntimeAssumptionRecord(Base):
     is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
 
 
+
 class RecommendationRecord(Base):
     """Actionable remediation recommendation (FR-28, Section 5.9)."""
 
     __tablename__ = "recommendations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     recommendation_id: Mapped[str] = mapped_column(String(150), nullable=False, unique=True, index=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
@@ -215,6 +226,7 @@ class FrameworkMappingRecord(Base):
     __tablename__ = "framework_mappings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     mapping_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     framework_id: Mapped[str] = mapped_column(String(50), default="NIST_CSF_2_0", nullable=False)
     framework_control_or_outcome: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
@@ -243,6 +255,7 @@ class ControlMaturityRecord(Base):
     __tablename__ = "control_maturity_assessments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     assessment_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     control_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     maturity_level: Mapped[int] = mapped_column(Integer, nullable=False)  # 1 to 5
@@ -269,6 +282,7 @@ class MonitoringEventRecord(Base):
     __tablename__ = "monitoring_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     event_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     severity: Mapped[str] = mapped_column(String(20), default="info", nullable=False)  # critical | high | medium | low | info
@@ -293,6 +307,7 @@ class MonitoringAlertRecord(Base):
     __tablename__ = "monitoring_alerts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     alert_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     alert_type: Mapped[str] = mapped_column(String(50), nullable=False)
     severity: Mapped[str] = mapped_column(String(20), nullable=False)  # critical | high | medium | low
@@ -322,6 +337,7 @@ class IntegrationSourceRecord(Base):
     __tablename__ = "integration_sources"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     source_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     source_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)  # siem | iam | edr | cspm | asset_inventory | threat_intel | csv
@@ -349,6 +365,7 @@ class MonitoringExecutionRecord(Base):
     __tablename__ = "monitoring_executions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     run_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     source_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     trigger_type: Mapped[str] = mapped_column(String(50), default="manual", nullable=False)  # manual | scheduled | event
@@ -374,6 +391,7 @@ class RiskRefreshRecord(Base):
     __tablename__ = "risk_refreshes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     refresh_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     assessment_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("assessments.id"), nullable=True, index=True)
     asset_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
@@ -404,6 +422,7 @@ class ScenarioRecord(Base):
     __tablename__ = "saved_scenarios"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     scenario_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -430,6 +449,7 @@ class ModelDriftRecord(Base):
     __tablename__ = "model_drift_evaluations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
     eval_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     model_version: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     sample_size: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -448,3 +468,154 @@ class ModelDriftRecord(Base):
         DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )
 
+
+# ---------------------------------------------------------------------------
+# Enterprise Models (FR-34 RBAC, FR-35 Multi-Tenancy, FR-36 Webhooks)
+# ---------------------------------------------------------------------------
+
+
+class UserRecord(Base):
+    """User account entity for authentication and RBAC (FR-34)."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    role: Mapped[str] = mapped_column(String(50), default="viewer", nullable=False, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TokenBlocklistRecord(Base):
+    """Revoked/invalidated tokens blocklist (FR-34 logout & session termination)."""
+
+    __tablename__ = "token_blocklist"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    jti: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    token_type: Mapped[str] = mapped_column(String(20), default="access", nullable=False)
+    user_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    revoked_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
+class TenantRecord(Base):
+    """Tenant organization entity for multi-tenancy isolation (FR-35)."""
+
+    __tablename__ = "tenants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    status: Mapped[str] = mapped_column(String(30), default="active", nullable=False, index=True)  # active | suspended | archived
+    tier: Mapped[str] = mapped_column(String(50), default="standard", nullable=False)
+    settings: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON settings
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class TenantMembershipRecord(Base):
+    """Association of users to tenants with tenant-scoped roles (FR-35)."""
+
+    __tablename__ = "tenant_memberships"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    membership_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    tenant_role: Mapped[str] = mapped_column(String(50), default="viewer", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class WebhookRecord(Base):
+    """Webhook subscription endpoint registration (FR-36)."""
+
+    __tablename__ = "webhooks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    webhook_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    target_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    secret: Mapped[str] = mapped_column(String(255), nullable=False)  # stored securely, NEVER in API responses
+    events: Mapped[str] = mapped_column(Text, nullable=False)  # JSON list
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    retry_limit: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    last_triggered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    failure_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class WebhookEventRecord(Base):
+    """Emitted business event record queued for dispatch (FR-36)."""
+
+    __tablename__ = "webhook_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)  # JSON payload
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False, index=True)  # pending | processed | failed
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class WebhookDeliveryRecord(Base):
+    """Webhook HTTP delivery attempt log and retry outbox tracking (FR-36)."""
+
+    __tablename__ = "webhook_deliveries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    delivery_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    webhook_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    event_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(100), default="default", nullable=False, index=True)
+    target_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    request_headers: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    response_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    response_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False, index=True)  # pending | success | failed | retrying
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True
+    )
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

@@ -53,6 +53,17 @@ def run_monte_carlo(
         raise ValueError(f"LM mean must be > 0; got {lm_mean}")
     if lm_std < 0:
         raise ValueError(f"LM std must be >= 0; got {lm_std}")
+    if iterations <= 0:
+        raise ValueError(f"Iterations must be > 0; got {iterations}")
+
+    if lef == 0.0:
+        return {
+            "eal": 0.0,
+            "var_95": 0.0,
+            "cvar_95": 0.0,
+            "iterations": iterations,
+            "annual_losses": np.zeros(iterations, dtype=float),
+        }
 
     rng = np.random.default_rng(seed)
 

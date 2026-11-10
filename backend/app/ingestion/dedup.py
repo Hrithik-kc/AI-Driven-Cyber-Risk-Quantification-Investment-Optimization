@@ -26,21 +26,32 @@ def compute_file_sha256(content_bytes: bytes) -> str:
 
 
 def sanitize_upload_filename(raw_filename: str) -> str:
-    """Sanitize client-supplied filename to prevent directory traversal attacks."""
+    """Sanitize client-supplied filename to prevent directory traversal and injection attacks."""
     if not raw_filename:
         return "upload.csv"
 
+    # Strip null bytes and normalize separators
+    sanitized = raw_filename.replace("\x00", "").replace("\\", "/")
+
     # Strip directory components (both Unix and Windows separators)
-    base = os.path.basename(raw_filename.replace("\\", "/"))
+    base = os.path.basename(sanitized)
 
     # Remove any dangerous characters, keep alphanumeric, dots, underscores, dashes
     clean = re.sub(r"[^a-zA-Z0-9_.-]", "_", base)
+
+    # Remove leading dots or parent-dir sequences to prevent hidden files or traversal remnants
+    clean = clean.lstrip(".")
 
     # Ensure it ends with .csv
     if not clean.lower().endswith(".csv"):
         clean += ".csv"
 
-    return clean or "upload.csv"
+    # Final guard: if filename was only dots or whitespace, fall back to upload.csv
+    if not clean or clean.lower() == ".csv":
+        return "upload.csv"
+
+    return clean
+
 
 
 def check_in_file_duplicate_keys(

@@ -217,8 +217,11 @@ def process_csv_upload(
     clean_filename = sanitize_upload_filename(filename)
     timestamp_prefix = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     raw_file_name = f"{timestamp_prefix}_{file_hash[:12]}_{clean_filename}"
-    raw_file_path = RAW_UPLOADS_DIR / raw_file_name
+    raw_file_path = (RAW_UPLOADS_DIR / raw_file_name).resolve()
+    if not raw_file_path.is_relative_to(RAW_UPLOADS_DIR.resolve()):
+        raise ValueError("Security violation: path traversal attempt detected in upload filename.")
     raw_file_path.write_bytes(content_bytes)
+
 
     # 7. Parse CSV using pandas with dtype=str, keep_default_na=False
     try:

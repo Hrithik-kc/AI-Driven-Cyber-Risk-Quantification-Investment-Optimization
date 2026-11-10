@@ -47,13 +47,16 @@ def list_assets(
     is_current: bool = True,
     sort_by: str = "criticality",
     sort_order: str = "desc",
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
-    """Retrieve filterable, sortable, paginated assets (FR-06)."""
+    """Retrieve filterable, sortable, paginated assets (FR-06 / FR-35)."""
     page = max(1, page)
     page_size = max(1, min(100, page_size))
     offset = (page - 1) * page_size
 
     query = db.query(AssetRecord)
+    if tenant_id:
+        query = query.filter(AssetRecord.tenant_id == tenant_id)
     if is_current is not None:
         query = query.filter(AssetRecord.is_current.is_(is_current))
     if asset_type:
@@ -120,24 +123,33 @@ def list_assets(
         },
         "summary": {
             "total_assets": total,
-            "critical_assets_count": db.query(AssetRecord).filter(
-                AssetRecord.is_current.is_(True), AssetRecord.criticality == "Critical"
-            ).count(),
-            "internet_exposed_count": db.query(AssetRecord).filter(
-                AssetRecord.is_current.is_(True), AssetRecord.internet_exposed.is_(True)
-            ).count(),
+            "critical_assets_count": (
+                db.query(AssetRecord).filter(
+                    AssetRecord.is_current.is_(True),
+                    AssetRecord.criticality == "Critical",
+                    *( [AssetRecord.tenant_id == tenant_id] if tenant_id else [] ),
+                ).count()
+            ),
+            "internet_exposed_count": (
+                db.query(AssetRecord).filter(
+                    AssetRecord.is_current.is_(True),
+                    AssetRecord.internet_exposed.is_(True),
+                    *( [AssetRecord.tenant_id == tenant_id] if tenant_id else [] ),
+                ).count()
+            ),
         },
         "assets": items,
     }
 
 
-def get_asset(db: Session, asset_id: str) -> dict[str, Any]:
+def get_asset(db: Session, asset_id: str, tenant_id: str | None = None) -> dict[str, Any]:
     """Retrieve detailed asset record by asset_id with linked vulnerabilities."""
-    asset = db.query(AssetRecord).filter(
-        AssetRecord.asset_id == asset_id, AssetRecord.is_current.is_(True)
-    ).first()
+    q = db.query(AssetRecord).filter(AssetRecord.asset_id == asset_id)
+    if tenant_id:
+        q = q.filter(AssetRecord.tenant_id == tenant_id)
+    asset = q.filter(AssetRecord.is_current.is_(True)).first()
     if not asset:
-        asset = db.query(AssetRecord).filter(AssetRecord.asset_id == asset_id).first()
+        asset = q.first()
 
     if not asset:
         raise LookupError(f"Asset '{asset_id}' not found.")
@@ -200,8 +212,10 @@ def create_asset(db: Session, data: dict[str, Any]) -> dict[str, Any]:
         dataset_id = first_ds.id if first_ds else 1
 
     now = datetime.now(timezone.utc)
+    tenant_id = str(data.get("tenant_id") or "default").strip()
     asset = AssetRecord(
         asset_id=asset_id,
+        tenant_id=tenant_id,
         asset_type=asset_type,
         criticality=criticality,
         asset_value_inr=val_inr,
@@ -218,12 +232,27 @@ def create_asset(db: Session, data: dict[str, Any]) -> dict[str, Any]:
     db.commit()
     db.refresh(asset)
 
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="asset.created",
+            payload={"asset_id": asset.asset_id, "asset_type": asset.asset_type, "criticality": asset.criticality},
+            tenant_id=asset.tenant_id,
+            dispatch_now=True,
+        )
+    except Exception:
+        pass
+
     return _serialize_asset(asset, 0)
 
 
-def update_asset(db: Session, asset_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+def update_asset(db: Session, asset_id: str, updates: dict[str, Any], tenant_id: str | None = None) -> dict[str, Any]:
     """Update asset fields."""
-    asset = db.query(AssetRecord).filter(AssetRecord.asset_id == asset_id).first()
+    q = db.query(AssetRecord).filter(AssetRecord.asset_id == asset_id)
+    if tenant_id:
+        q = q.filter(AssetRecord.tenant_id == tenant_id)
+    asset = q.first()
     if not asset:
         raise LookupError(f"Asset '{asset_id}' not found.")
 
@@ -250,16 +279,45 @@ def update_asset(db: Session, asset_id: str, updates: dict[str, Any]) -> dict[st
 
     db.commit()
     db.refresh(asset)
-    return get_asset(db, asset_id)
+
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="asset.updated",
+            payload={"asset_id": asset.asset_id, "criticality": asset.criticality, "asset_value_inr": asset.asset_value_inr},
+            tenant_id=asset.tenant_id,
+            dispatch_now=True,
+        )
+    except Exception:
+        pass
+
+    return get_asset(db, asset_id, tenant_id=asset.tenant_id)
 
 
-def delete_asset(db: Session, asset_id: str) -> dict[str, Any]:
+def delete_asset(db: Session, asset_id: str, tenant_id: str | None = None) -> dict[str, Any]:
     """Deactivate asset record (FR-06)."""
-    asset = db.query(AssetRecord).filter(AssetRecord.asset_id == asset_id).first()
+    q = db.query(AssetRecord).filter(AssetRecord.asset_id == asset_id)
+    if tenant_id:
+        q = q.filter(AssetRecord.tenant_id == tenant_id)
+    asset = q.first()
     if not asset:
         raise LookupError(f"Asset '{asset_id}' not found.")
 
     asset.is_current = False
     db.commit()
+
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="asset.deleted",
+            payload={"asset_id": asset_id},
+            tenant_id=asset.tenant_id,
+            dispatch_now=True,
+        )
+    except Exception:
+        pass
+
     return {"status": "deactivated", "asset_id": asset_id}
 
