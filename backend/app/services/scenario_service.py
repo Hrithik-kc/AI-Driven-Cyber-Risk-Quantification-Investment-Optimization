@@ -60,22 +60,33 @@ def _serialize_scenario(rec: ScenarioRecord) -> dict[str, Any]:
     }
 
 
-def simulate_scenario(db: Session, data: dict[str, Any]) -> dict[str, Any]:
+def simulate_scenario(db: Session, data: dict[str, Any], tenant_id: str | None = None) -> dict[str, Any]:
     """Execute what-if risk simulation for selected controls and parameter overrides (FR-12)."""
+    active_tenant = tenant_id or str(data.get("tenant_id") or "default").strip()
+
     # 1. Determine baseline parameters
     assessment_id = data.get("baseline_assessment_id")
     baseline: Assessment | None = None
     if assessment_id is not None:
-        baseline = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+        q_ass = db.query(Assessment).filter(Assessment.id == assessment_id)
+        if active_tenant:
+            q_ass = q_ass.filter(Assessment.tenant_id == active_tenant)
+        baseline = q_ass.first()
     else:
-        baseline = db.query(Assessment).order_by(Assessment.timestamp.desc()).first()
+        q_ass = db.query(Assessment)
+        if active_tenant:
+            q_ass = q_ass.filter(Assessment.tenant_id == active_tenant)
+        baseline = q_ass.order_by(Assessment.timestamp.desc()).first()
 
     baseline_lef = float(data.get("lef") or data.get("baseline_lef") or (baseline.lef if baseline else 0.25))
     baseline_lm_mean = float(data.get("lm_mean") or data.get("baseline_lm_mean") or (baseline.lm_mean if baseline else 150_000.0))
     baseline_lm_std = float(data.get("lm_std") or data.get("baseline_lm_std") or (baseline.lm_std if baseline else 0.5))
 
     # 2. Resolve controls
-    all_controls = db.query(Control).all()
+    ctrl_q = db.query(Control)
+    if active_tenant:
+        ctrl_q = ctrl_q.filter(Control.tenant_id == active_tenant)
+    all_controls = ctrl_q.all() or db.query(Control).all()
     controls_map = {str(c.id): c for c in all_controls}
 
     raw_enabled = data.get("control_ids_enabled") or data.get("selected_control_ids") or []
@@ -129,20 +140,24 @@ def simulate_scenario(db: Session, data: dict[str, Any]) -> dict[str, Any]:
     return eval_result
 
 
-def save_scenario(db: Session, data: dict[str, Any]) -> dict[str, Any]:
+def save_scenario(db: Session, data: dict[str, Any], tenant_id: str | None = None) -> dict[str, Any]:
     """Simulate and persist a saved what-if scenario (FR-12)."""
+    active_tenant = tenant_id or str(data.get("tenant_id") or "default").strip()
     scenario_id = data.get("scenario_id") or f"SCN-{uuid.uuid4().hex[:8].upper()}"
     name = str(data.get("name") or data.get("scenario_name", "Custom What-If Scenario"))
     description = data.get("description")
 
     # Run simulation to ensure results are captured
-    sim_results = simulate_scenario(db, data)
+    sim_results = simulate_scenario(db, data, tenant_id=active_tenant)
 
     enabled = data.get("control_ids_enabled", [])
     disabled = data.get("control_ids_disabled", [])
     overrides = data.get("parameter_overrides", {})
 
-    rec = db.query(ScenarioRecord).filter(ScenarioRecord.scenario_id == scenario_id).first()
+    rec = db.query(ScenarioRecord).filter(
+        ScenarioRecord.scenario_id == scenario_id,
+        ScenarioRecord.tenant_id == active_tenant,
+    ).first()
     now = datetime.now(timezone.utc)
     if rec:
         rec.name = name
@@ -154,6 +169,7 @@ def save_scenario(db: Session, data: dict[str, Any]) -> dict[str, Any]:
         rec.updated_at = now
     else:
         rec = ScenarioRecord(
+            tenant_id=active_tenant,
             scenario_id=scenario_id,
             name=name,
             description=description,
@@ -169,35 +185,64 @@ def save_scenario(db: Session, data: dict[str, Any]) -> dict[str, Any]:
 
     db.commit()
     db.refresh(rec)
+
+    # Emit webhook event
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="scenario.completed",
+            payload={
+                "scenario_id": rec.scenario_id,
+                "name": rec.name,
+                "simulated_eal": sim_results.get("simulated_metrics", {}).get("simulated_eal"),
+                "delta_eal": sim_results.get("simulated_metrics", {}).get("delta_eal"),
+            },
+            tenant_id=active_tenant,
+        )
+    except Exception:
+        pass
+
     return _serialize_scenario(rec)
 
 
-def list_saved_scenarios(db: Session) -> list[dict[str, Any]]:
-    """List all saved what-if scenario records."""
-    records = db.query(ScenarioRecord).order_by(ScenarioRecord.created_at.desc()).all()
+def list_saved_scenarios(db: Session, tenant_id: str | None = None) -> list[dict[str, Any]]:
+    """List all saved what-if scenario records for the specified tenant."""
+    q = db.query(ScenarioRecord)
+    if tenant_id:
+        q = q.filter(ScenarioRecord.tenant_id == tenant_id)
+    records = q.order_by(ScenarioRecord.created_at.desc()).all()
     return [_serialize_scenario(r) for r in records]
 
 
-def get_saved_scenario(db: Session, identifier: str | int) -> dict[str, Any]:
+def get_saved_scenario(db: Session, identifier: str | int, tenant_id: str | None = None) -> dict[str, Any]:
     """Retrieve saved scenario by id or scenario_id."""
+    q = db.query(ScenarioRecord)
+    if tenant_id:
+        q = q.filter(ScenarioRecord.tenant_id == tenant_id)
+
     rec = None
     if isinstance(identifier, int) or (isinstance(identifier, str) and identifier.isdigit()):
-        rec = db.query(ScenarioRecord).filter(ScenarioRecord.id == int(identifier)).first()
+        rec = q.filter(ScenarioRecord.id == int(identifier)).first()
     if not rec:
-        rec = db.query(ScenarioRecord).filter(ScenarioRecord.scenario_id == str(identifier)).first()
+        rec = q.filter(ScenarioRecord.scenario_id == str(identifier)).first()
 
     if not rec:
         raise LookupError(f"Scenario '{identifier}' not found.")
     return _serialize_scenario(rec)
 
 
-def delete_saved_scenario(db: Session, identifier: str | int) -> dict[str, Any]:
+def delete_saved_scenario(db: Session, identifier: str | int, tenant_id: str | None = None) -> dict[str, Any]:
     """Delete a saved scenario."""
+    q = db.query(ScenarioRecord)
+    if tenant_id:
+        q = q.filter(ScenarioRecord.tenant_id == tenant_id)
+
     rec = None
     if isinstance(identifier, int) or (isinstance(identifier, str) and identifier.isdigit()):
-        rec = db.query(ScenarioRecord).filter(ScenarioRecord.id == int(identifier)).first()
+        rec = q.filter(ScenarioRecord.id == int(identifier)).first()
     if not rec:
-        rec = db.query(ScenarioRecord).filter(ScenarioRecord.scenario_id == str(identifier)).first()
+        rec = q.filter(ScenarioRecord.scenario_id == str(identifier)).first()
 
     if not rec:
         raise LookupError(f"Scenario '{identifier}' not found.")

@@ -60,8 +60,43 @@ BLOCKED_IP_NETWORKS = [
 ]
 
 
+def _is_ip_address_blocked(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Check if an IP address belongs to loopback, private, link-local, or cloud metadata ranges."""
+    if (
+        ip_obj.is_loopback
+        or ip_obj.is_private
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    ):
+        return True
+
+    # Unpack IPv4-mapped IPv6 address (e.g. ::ffff:127.0.0.1 or ::ffff:169.254.169.254)
+    mapped_v4 = getattr(ip_obj, "ipv4_mapped", None)
+    if mapped_v4 is not None:
+        if (
+            mapped_v4.is_loopback
+            or mapped_v4.is_private
+            or mapped_v4.is_link_local
+            or mapped_v4.is_multicast
+            or mapped_v4.is_reserved
+            or mapped_v4.is_unspecified
+        ):
+            return True
+        for net in BLOCKED_IP_NETWORKS:
+            if mapped_v4 in net:
+                return True
+
+    for net in BLOCKED_IP_NETWORKS:
+        if ip_obj in net:
+            return True
+
+    return False
+
+
 def validate_webhook_url(url: str, allow_local: bool | None = None) -> str:
-    """Validate webhook URL against SSRF and protocol restrictions."""
+    """Validate webhook URL against SSRF, IPv6/IPv4 private networks, and protocol restrictions."""
     if not url or not isinstance(url, str):
         raise ValueError("Webhook target URL cannot be empty.")
     url = url.strip()
@@ -73,30 +108,52 @@ def validate_webhook_url(url: str, allow_local: bool | None = None) -> str:
         raise ValueError("Webhook target URL must include a valid hostname.")
 
     hostname = parsed.hostname.lower()
+    raw_host = hostname.strip("[]")
 
     if allow_local is None:
         allow_local = os.getenv("ALLOW_LOCAL_WEBHOOKS", "false").lower() in ("true", "1")
 
-    # Cloud metadata service is ALWAYS blocked regardless of flags
-    if hostname == "169.254.169.254" or "metadata.google.internal" in hostname:
+    # Cloud metadata service is ALWAYS blocked regardless of local development flags
+    if raw_host == "169.254.169.254" or "metadata.google.internal" in hostname:
         raise ValueError("Requests to cloud instance metadata services are forbidden.")
+
+    # Check direct IP literals (IPv4 and IPv6)
+    try:
+        direct_ip = ipaddress.ip_address(raw_host)
+        if str(direct_ip) == "169.254.169.254" or getattr(direct_ip, "ipv4_mapped", None) == ipaddress.ip_address("169.254.169.254"):
+            raise ValueError("Requests to cloud instance metadata services are forbidden.")
+        if not allow_local and _is_ip_address_blocked(direct_ip):
+            raise ValueError(f"Webhook target IP '{raw_host}' is within restricted private network range.")
+    except ValueError as ve:
+        # Re-raise if our blocked check raised it
+        if "forbidden" in str(ve) or "restricted" in str(ve):
+            raise
+        # Not a direct IP literal; continue to hostname domain checks
 
     if not allow_local:
         if hostname == "localhost" or hostname.endswith(".local") or hostname.endswith(".internal"):
             raise ValueError(f"Webhook target '{hostname}' resolves to a local or internal network address.")
         try:
-            # Resolve IP addresses
+            # Resolve DNS IP addresses
             addr_info = socket.getaddrinfo(hostname, None)
             for item in addr_info:
                 ip_str = item[4][0]
                 ip_obj = ipaddress.ip_address(ip_str)
-                for net in BLOCKED_IP_NETWORKS:
-                    if ip_obj in net:
-                        raise ValueError(f"Webhook target IP '{ip_str}' is within restricted private network range.")
+                if _is_ip_address_blocked(ip_obj):
+                    raise ValueError(f"Webhook target IP '{ip_str}' is within restricted private network range.")
         except socket.gaierror:
             pass  # If resolution fails in sandbox/offline, let runtime handle connect failure
 
     return url
+
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Custom HTTP redirect handler that re-validates redirect URLs against SSRF policies."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        # Re-validate destination URL against SSRF policy before following redirect
+        validate_webhook_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def mask_secret(secret: str) -> str:
@@ -270,7 +327,7 @@ def emit_event(
     event_type: str,
     payload: dict[str, Any],
     tenant_id: str = "default",
-    dispatch_now: bool = True,
+    dispatch_now: bool = False,
 ) -> WebhookEventRecord:
     """Emit a domain event into outbox and create deliveries for subscribed webhooks."""
     event_id = f"EVT-{uuid.uuid4().hex[:12].upper()}"
@@ -360,7 +417,8 @@ def _execute_delivery(db: Session, delivery: WebhookDeliveryRecord) -> WebhookDe
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=wh.timeout_seconds) as resp:
+        opener = urllib.request.build_opener(SafeRedirectHandler())
+        with opener.open(req, timeout=wh.timeout_seconds) as resp:
             duration = (time.perf_counter() - start_time) * 1000
             delivery.duration_ms = round(duration, 2)
             delivery.response_status_code = resp.status
@@ -396,6 +454,50 @@ def _schedule_retry_or_fail(delivery: WebhookDeliveryRecord, wh: WebhookRecord) 
     else:
         delivery.status = "failed"
         wh.failure_count += 1
+
+
+def dispatch_pending_deliveries(
+    db: Session,
+    max_batch: int = 50,
+    tenant_id: str | None = None,
+) -> dict[str, Any]:
+    """Process due pending and retrying webhook deliveries in background outbox runner.
+
+    Selects deliveries where status in ('pending', 'retrying') and next_attempt_at <= now,
+    ordered by next_attempt_at ascending, up to max_batch records.
+    """
+    now = datetime.now(timezone.utc)
+    q = db.query(WebhookDeliveryRecord).filter(
+        WebhookDeliveryRecord.status.in_(["pending", "retrying"]),
+        WebhookDeliveryRecord.next_attempt_at <= now,
+    )
+    if tenant_id:
+        q = q.filter(WebhookDeliveryRecord.tenant_id == tenant_id)
+
+    pending_list = q.order_by(WebhookDeliveryRecord.next_attempt_at.asc()).limit(max_batch).all()
+
+    dispatched = 0
+    succeeded = 0
+    failed = 0
+    still_retrying = 0
+
+    for delivery in pending_list:
+        dispatched += 1
+        _execute_delivery(db, delivery)
+        if delivery.status == "success":
+            succeeded += 1
+        elif delivery.status == "failed":
+            failed += 1
+        elif delivery.status == "retrying":
+            still_retrying += 1
+
+    return {
+        "dispatched_count": dispatched,
+        "succeeded_count": succeeded,
+        "failed_count": failed,
+        "retrying_count": still_retrying,
+        "processed_at": now.isoformat(),
+    }
 
 
 def retry_delivery(db: Session, delivery_id: str) -> WebhookDeliveryRecord:

@@ -23,6 +23,11 @@ DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "
 PBKDF2_ITERATIONS = 100_000
 
 
+def get_jwt_secret_key() -> str:
+    """Resolve active JWT secret key with runtime environment overrides."""
+    return os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY") or JWT_SECRET_KEY
+
+
 # ---------------------------------------------------------------------------
 # Password Hashing & Verification (PBKDF2-HMAC-SHA256)
 # ---------------------------------------------------------------------------
@@ -93,9 +98,10 @@ def _b64url_decode(data_str: str) -> bytes:
 def create_access_token(
     data: dict[str, Any],
     expires_delta: timedelta | None = None,
-    secret_key: str = JWT_SECRET_KEY,
+    secret_key: str | None = None,
 ) -> str:
     """Create a signed HS256 JWT access token."""
+    active_key = secret_key or get_jwt_secret_key()
     to_encode = data.copy()
     now = datetime.now(timezone.utc)
     if expires_delta:
@@ -116,7 +122,7 @@ def create_access_token(
     payload_b64 = _b64url_encode(payload_bytes)
 
     signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
-    signature = hmac.new(secret_key.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    signature = hmac.new(active_key.encode("utf-8"), signing_input, hashlib.sha256).digest()
     signature_b64 = _b64url_encode(signature)
 
     return f"{header_b64}.{payload_b64}.{signature_b64}"
@@ -125,7 +131,7 @@ def create_access_token(
 def create_refresh_token(
     data: dict[str, Any],
     expires_delta: timedelta | None = None,
-    secret_key: str = JWT_SECRET_KEY,
+    secret_key: str | None = None,
 ) -> str:
     """Create a signed HS256 JWT refresh token."""
     payload = data.copy()
@@ -137,12 +143,13 @@ def create_refresh_token(
 
 def decode_access_token(
     token: str,
-    secret_key: str = JWT_SECRET_KEY,
+    secret_key: str | None = None,
 ) -> dict[str, Any]:
     """Decode and cryptographically verify an HS256 JWT token.
 
     Raises ValueError if the signature is invalid, token is malformed, or has expired.
     """
+    active_key = secret_key or get_jwt_secret_key()
     if not token or not isinstance(token, str):
         raise ValueError("Token must be a non-empty string.")
 
@@ -153,7 +160,7 @@ def decode_access_token(
     header_b64, payload_b64, signature_b64 = parts
 
     signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
-    expected_sig = hmac.new(secret_key.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    expected_sig = hmac.new(active_key.encode("utf-8"), signing_input, hashlib.sha256).digest()
     expected_sig_b64 = _b64url_encode(expected_sig)
 
     if not secrets.compare_digest(signature_b64, expected_sig_b64):

@@ -239,7 +239,7 @@ def create_asset(db: Session, data: dict[str, Any]) -> dict[str, Any]:
             event_type="asset.created",
             payload={"asset_id": asset.asset_id, "asset_type": asset.asset_type, "criticality": asset.criticality},
             tenant_id=asset.tenant_id,
-            dispatch_now=True,
+            dispatch_now=False,
         )
     except Exception:
         pass
@@ -287,7 +287,7 @@ def update_asset(db: Session, asset_id: str, updates: dict[str, Any], tenant_id:
             event_type="asset.updated",
             payload={"asset_id": asset.asset_id, "criticality": asset.criticality, "asset_value_inr": asset.asset_value_inr},
             tenant_id=asset.tenant_id,
-            dispatch_now=True,
+            dispatch_now=False,
         )
     except Exception:
         pass
@@ -314,7 +314,7 @@ def delete_asset(db: Session, asset_id: str, tenant_id: str | None = None) -> di
             event_type="asset.deleted",
             payload={"asset_id": asset_id},
             tenant_id=asset.tenant_id,
-            dispatch_now=True,
+            dispatch_now=False,
         )
     except Exception:
         pass

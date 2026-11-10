@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db
 from backend.app.models import Assessment
 from backend.app.services.report_service import (
@@ -37,12 +38,28 @@ class ExportPayload(BaseModel):
 
 
 @router.post("/export/csv")
-def export_csv(payload: ExportPayload) -> Response:
+def export_csv(
+    payload: ExportPayload,
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+) -> Response:
     """Generate and download a CSV report for risk assessment and control optimization."""
     csv_content = generate_comprehensive_csv(
         assessment_data=payload.assessment,
         optimization_data=payload.optimization,
     )
+
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="report.generated",
+            payload={"format": "csv", "title": payload.title},
+            tenant_id=tenant_id,
+        )
+    except Exception:
+        pass
+
     return Response(
         content=csv_content,
         media_type="text/csv",
@@ -51,13 +68,29 @@ def export_csv(payload: ExportPayload) -> Response:
 
 
 @router.post("/export/pdf")
-def export_pdf(payload: ExportPayload) -> Response:
+def export_pdf(
+    payload: ExportPayload,
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+) -> Response:
     """Generate and download an executive PDF report for risk analysis and optimization."""
     pdf_bytes = generate_analysis_pdf(
         assessment_data=payload.assessment,
         optimization_data=payload.optimization,
         title=payload.title,
     )
+
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="report.generated",
+            payload={"format": "pdf", "title": payload.title},
+            tenant_id=tenant_id,
+        )
+    except Exception:
+        pass
+
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

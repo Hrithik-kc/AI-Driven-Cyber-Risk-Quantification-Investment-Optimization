@@ -104,15 +104,18 @@ def init_db() -> None:
             db.add(default_tenant)
             db.flush()
 
-        # 2. Default System Admin
+        # 2. System Admin Initialization
+        admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "admin@cyberrisk.local").strip().lower()
+        admin_pass = os.getenv("INITIAL_ADMIN_PASSWORD", "AdminPass123!")
+
         admin_user = db.query(_models.UserRecord).filter(
-            _models.UserRecord.email == "admin@cyberrisk.local"
+            (_models.UserRecord.email == admin_email) | (_models.UserRecord.user_id == "USR-ADMIN01")
         ).first()
         if not admin_user:
             admin_user = _models.UserRecord(
                 user_id="USR-ADMIN01",
-                email="admin@cyberrisk.local",
-                hashed_password=hash_password("AdminPass123!"),
+                email=admin_email,
+                hashed_password=hash_password(admin_pass),
                 full_name="System Administrator",
                 role="super_admin",
                 is_active=True,
@@ -120,6 +123,10 @@ def init_db() -> None:
             )
             db.add(admin_user)
             db.flush()
+        elif os.getenv("INITIAL_ADMIN_PASSWORD"):
+            admin_user.hashed_password = hash_password(admin_pass)
+            admin_user.is_active = True
+            admin_user.is_superuser = True
 
         # 3. Default Membership
         membership = db.query(_models.TenantMembershipRecord).filter(

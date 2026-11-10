@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Body
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db
 from backend.app.services.scenario_service import (
     simulate_scenario,
@@ -52,6 +53,7 @@ class ScenarioSaveRequest(ScenarioSimulateRequest):
 @router.post("/simulate")
 def simulate_scenario_endpoint(
     payload: dict[str, Any] = Body(...),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Run scenario simulation (FR-12) or stress test suite (FR-27)."""
@@ -71,46 +73,50 @@ def simulate_scenario_endpoint(
         return res
 
     # Otherwise execute what-if scenario simulation
-    return simulate_scenario(db=db, data=payload)
+    return simulate_scenario(db=db, data=payload, tenant_id=tenant_id)
 
 
 @router.post("/what-if")
 def what_if_scenario_endpoint(
     req: ScenarioSimulateRequest,
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Simulate what-if control enablement and parameter overrides (FR-12)."""
-    return simulate_scenario(db=db, data=req.model_dump(exclude_unset=True))
+    return simulate_scenario(db=db, data=req.model_dump(exclude_unset=True), tenant_id=tenant_id)
 
 
 @router.post("/save", status_code=201)
 def save_scenario_endpoint(
     req: ScenarioSaveRequest,
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Persist a what-if scenario with simulated metrics for reproducibility."""
     try:
-        return save_scenario(db=db, data=req.model_dump(exclude_unset=True))
+        return save_scenario(db=db, data=req.model_dump(exclude_unset=True), tenant_id=tenant_id)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("")
 def list_scenarios_endpoint(
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """List all saved what-if scenarios (FR-12)."""
-    return {"scenarios": list_saved_scenarios(db=db)}
+    return {"scenarios": list_saved_scenarios(db=db, tenant_id=tenant_id)}
 
 
 @router.get("/{id}")
 def get_scenario_endpoint(
     id: str = PathParam(..., description="Scenario ID or database primary key"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Retrieve saved scenario configuration and simulation outputs."""
     try:
-        return get_saved_scenario(db=db, identifier=id)
+        return get_saved_scenario(db=db, identifier=id, tenant_id=tenant_id)
     except LookupError as le:
         raise HTTPException(status_code=404, detail=str(le))
 
@@ -118,10 +124,11 @@ def get_scenario_endpoint(
 @router.delete("/{id}")
 def delete_scenario_endpoint(
     id: str = PathParam(..., description="Scenario ID or database primary key"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Delete a saved scenario."""
     try:
-        return delete_saved_scenario(db=db, identifier=id)
+        return delete_saved_scenario(db=db, identifier=id, tenant_id=tenant_id)
     except LookupError as le:
         raise HTTPException(status_code=404, detail=str(le))

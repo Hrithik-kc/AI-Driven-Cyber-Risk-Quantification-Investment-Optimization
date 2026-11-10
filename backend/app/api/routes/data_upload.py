@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db
 from backend.app.models import Dataset
 from backend.app.services.ingestion_service import process_csv_upload
@@ -61,6 +62,7 @@ async def upload_csv_dataset(
     source_type: str = Form(..., description="Source type category (e.g. asset_inventory, edr, scanner)"),
     data_label: DataLabelEnum = Form(..., description="Strict honesty label: observed, user_provided, synthetic, predicted"),
     allow_partial: bool = Form(False, description="If true, valid rows are imported despite row errors"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Upload, validate, deduplicate, and ingest a security/business CSV dataset."""
@@ -79,6 +81,25 @@ async def upload_csv_dataset(
         data_label=data_label.value,
         allow_partial=allow_partial,
     )
+
+    # Emit webhook event
+    if result.get("status") in ("success", "partial"):
+        try:
+            from backend.app.services.webhook_service import emit_event
+            emit_event(
+                db,
+                event_type="dataset.ingested",
+                payload={
+                    "dataset_id": result.get("dataset_id"),
+                    "dataset_type": dataset_type.value,
+                    "rows_accepted": result.get("rows_accepted"),
+                    "status": result.get("status"),
+                },
+                tenant_id=tenant_id,
+            )
+        except Exception:
+            pass
+
     return result
 
 

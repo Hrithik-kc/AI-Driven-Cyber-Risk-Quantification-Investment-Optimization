@@ -312,3 +312,16 @@ def retry_delivery_endpoint(
         return _format_delivery(updated)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
+@router.post("/deliveries/process")
+@router.post("/deliveries/dispatch")
+def dispatch_deliveries_endpoint(
+    max_batch: int = Query(50, ge=1, le=200, description="Maximum pending deliveries to process"),
+    current_user: UserRecord = Depends(require_permission(PermissionEnum.WEBHOOKS_MANAGE)),
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Trigger processing of pending and retrying webhook deliveries in outbox runner."""
+    result = webhook_service.dispatch_pending_deliveries(db, max_batch=max_batch, tenant_id=tenant_id)
+    return {"status": "success", **result}

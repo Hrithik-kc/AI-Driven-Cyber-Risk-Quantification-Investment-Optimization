@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Path as PathParam
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db
 from backend.app.services.vulnerability_service import (
     list_vulnerabilities,
@@ -55,6 +56,7 @@ def list_vulnerabilities_endpoint(
     is_current: bool = Query(True, description="Filter by current active status"),
     sort_by: str = Query("cvss_score", description="Sort field (cvss_score, cve_id, source_date, asset_id)"),
     sort_order: str = Query("desc", description="Sort order (asc, desc)"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Retrieve filterable, sortable, paginated vulnerability findings (FR-05)."""
@@ -73,17 +75,19 @@ def list_vulnerabilities_endpoint(
         is_current=is_current,
         sort_by=sort_by,
         sort_order=sort_order,
+        tenant_id=tenant_id,
     )
 
 
 @router.get("/{id}")
 def get_vulnerability_endpoint(
     id: str = PathParam(..., description="Vulnerability record ID or CVE ID"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Retrieve details for a single vulnerability finding."""
     try:
-        return get_vulnerability(db=db, identifier=id)
+        return get_vulnerability(db=db, identifier=id, tenant_id=tenant_id)
     except LookupError as le:
         raise HTTPException(status_code=404, detail=str(le))
 
@@ -91,11 +95,12 @@ def get_vulnerability_endpoint(
 @router.post("", status_code=201)
 def create_vulnerability_endpoint(
     req: VulnerabilityCreateRequest,
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Register a new vulnerability finding with validation (FR-05)."""
     try:
-        return create_vulnerability(db=db, data=req.model_dump())
+        return create_vulnerability(db=db, data=req.model_dump(), tenant_id=tenant_id)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -104,11 +109,17 @@ def create_vulnerability_endpoint(
 def update_vulnerability_endpoint(
     req: VulnerabilityUpdateRequest,
     id: str = PathParam(..., description="Vulnerability record ID or CVE ID"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Update fields on an existing vulnerability finding."""
     try:
-        return update_vulnerability(db=db, identifier=id, updates=req.model_dump(exclude_unset=True))
+        return update_vulnerability(
+            db=db,
+            identifier=id,
+            updates=req.model_dump(exclude_unset=True),
+            tenant_id=tenant_id,
+        )
     except LookupError as le:
         raise HTTPException(status_code=404, detail=str(le))
     except ValueError as ve:
@@ -118,10 +129,11 @@ def update_vulnerability_endpoint(
 @router.delete("/{id}")
 def delete_vulnerability_endpoint(
     id: str = PathParam(..., description="Vulnerability record ID or CVE ID"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Deactivate vulnerability finding."""
     try:
-        return delete_vulnerability(db=db, identifier=id)
+        return delete_vulnerability(db=db, identifier=id, tenant_id=tenant_id)
     except LookupError as le:
         raise HTTPException(status_code=404, detail=str(le))

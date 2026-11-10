@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Path
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db
 from backend.app.services.recommendation_service import (
     generate_and_save_recommendations,
@@ -37,6 +38,7 @@ class UpdateStatusRequest(BaseModel):
 @router.post("/generate")
 def generate_recommendations_endpoint(
     req: GenerateRecommendationsRequest,
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Generate prioritized, actionable remediation recommendations based on vulnerabilities, assets, and controls."""
@@ -46,6 +48,7 @@ def generate_recommendations_endpoint(
             budget=req.budget,
             assessment_id=req.assessment_id,
             persist=req.persist,
+            tenant_id=tenant_id,
         )
         return res
     except Exception as e:
@@ -59,6 +62,7 @@ def list_recommendations_endpoint(
     priority: str | None = Query(None, description="Filter by priority (Critical, High, Medium, Low)"),
     action_type: str | None = Query(None, description="Filter by action type"),
     asset_id: str | None = Query(None, description="Filter by target asset ID"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Retrieve stored remediation recommendations with optional filtering."""
@@ -68,6 +72,7 @@ def list_recommendations_endpoint(
         priority=priority,
         action_type=action_type,
         asset_id=asset_id,
+        tenant_id=tenant_id,
     )
     return {"total": len(recs), "recommendations": recs}
 
@@ -76,6 +81,7 @@ def list_recommendations_endpoint(
 def update_recommendation_status_endpoint(
     recommendation_id: str = Path(..., description="Recommendation unique identifier"),
     req: UpdateStatusRequest = ...,
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Update execution status for a remediation recommendation."""
@@ -84,6 +90,7 @@ def update_recommendation_status_endpoint(
             db=db,
             recommendation_id=recommendation_id,
             new_status=req.status,
+            tenant_id=tenant_id,
         )
         return res
     except ValueError as ve:

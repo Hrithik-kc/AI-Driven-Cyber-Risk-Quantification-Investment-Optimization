@@ -35,6 +35,7 @@ def generate_and_save_recommendations(
     budget: float | None = None,
     assessment_id: int | None = None,
     persist: bool = True,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Generate prioritized actionable remediation recommendations from available data.
 
@@ -42,8 +43,13 @@ def generate_and_save_recommendations(
     1. Vulnerability finding prioritizations (CVSS, KEV, asset exposure, criticality).
     2. Candidate security control investments (ranked by EAL reduction & budget optimization).
     """
+    active_tenant = tenant_id or "default"
+
     # 1. Fetch assets
-    assets = db.query(AssetRecord).filter(AssetRecord.is_current.is_(True)).all()
+    asset_q = db.query(AssetRecord).filter(AssetRecord.is_current.is_(True))
+    if active_tenant:
+        asset_q = asset_q.filter(AssetRecord.tenant_id == active_tenant)
+    assets = asset_q.all()
     assets_map = {
         a.asset_id: {
             "asset_id": a.asset_id,
@@ -56,14 +62,16 @@ def generate_and_save_recommendations(
     }
 
     # 2. Fetch open vulnerabilities
-    vulns = (
+    vuln_q = (
         db.query(VulnerabilityRecord)
         .filter(
             VulnerabilityRecord.is_current.is_(True),
             VulnerabilityRecord.status.notin_(["resolved", "mitigated", "closed"]),
         )
-        .all()
     )
+    if active_tenant:
+        vuln_q = vuln_q.filter(VulnerabilityRecord.tenant_id == active_tenant)
+    vulns = vuln_q.all()
     vuln_dicts = [
         {
             "cve_id": v.cve_id,
@@ -79,14 +87,20 @@ def generate_and_save_recommendations(
     vuln_recs = generate_vulnerability_remediations(vuln_dicts, assets_map)
 
     # 3. Fetch latest assessment & controls for control recommendations
+    ass_q = db.query(Assessment)
+    if active_tenant:
+        ass_q = ass_q.filter(Assessment.tenant_id == active_tenant)
     if assessment_id:
-        assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+        assessment = ass_q.filter(Assessment.id == assessment_id).first()
     else:
-        assessment = db.query(Assessment).order_by(Assessment.id.desc()).first()
+        assessment = ass_q.order_by(Assessment.id.desc()).first()
 
     baseline_eal = assessment.eal if assessment else 100000.0
 
-    controls = db.query(Control).all()
+    ctrl_q = db.query(Control)
+    if active_tenant:
+        ctrl_q = ctrl_q.filter(Control.tenant_id == active_tenant)
+    controls = ctrl_q.all() or db.query(Control).all()
     control_dicts = [
         {
             "id": c.id,
@@ -127,10 +141,14 @@ def generate_and_save_recommendations(
     if persist:
         for r in all_recs:
             rec_id = r["recommendation_id"]
-            existing = db.query(RecommendationRecord).filter(RecommendationRecord.recommendation_id == rec_id).first()
+            existing = db.query(RecommendationRecord).filter(
+                RecommendationRecord.recommendation_id == rec_id,
+                RecommendationRecord.tenant_id == active_tenant,
+            ).first()
             if not existing:
                 db.add(
                     RecommendationRecord(
+                        tenant_id=active_tenant,
                         recommendation_id=rec_id,
                         title=r["title"],
                         description=r["description"],
@@ -149,6 +167,23 @@ def generate_and_save_recommendations(
                     )
                 )
         db.commit()
+
+    # Emit webhook event
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="recommendation.generated",
+            payload={
+                "total_recommendations": len(all_recs),
+                "vulnerability_remediations": len(vuln_recs),
+                "control_recommendations": len(control_recs),
+                "budget": budget,
+            },
+            tenant_id=active_tenant,
+        )
+    except Exception:
+        pass
 
     # Summary metrics
     critical_count = sum(1 for r in all_recs if r["priority"] == "Critical")
@@ -181,9 +216,12 @@ def list_recommendations(
     priority: str | None = None,
     action_type: str | None = None,
     asset_id: str | None = None,
+    tenant_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieve stored remediation recommendations with optional filters."""
     query = db.query(RecommendationRecord)
+    if tenant_id:
+        query = query.filter(RecommendationRecord.tenant_id == tenant_id)
 
     if status:
         query = query.filter(RecommendationRecord.execution_status == status.lower())
@@ -223,6 +261,7 @@ def update_recommendation_status(
     db: Session,
     recommendation_id: str | int,
     new_status: str,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Update the execution status of a recommendation."""
     status_clean = new_status.strip().lower()
@@ -231,13 +270,17 @@ def update_recommendation_status(
             f"Invalid status '{new_status}'. Allowed values are: {', '.join(sorted(VALID_STATUSES))}"
         )
 
+    q = db.query(RecommendationRecord)
+    if tenant_id:
+        q = q.filter(RecommendationRecord.tenant_id == tenant_id)
+
     if isinstance(recommendation_id, int) or str(recommendation_id).isdigit():
-        rec = db.query(RecommendationRecord).filter(
+        rec = q.filter(
             (RecommendationRecord.id == int(recommendation_id)) |
             (RecommendationRecord.recommendation_id == str(recommendation_id))
         ).first()
     else:
-        rec = db.query(RecommendationRecord).filter(
+        rec = q.filter(
             RecommendationRecord.recommendation_id == str(recommendation_id)
         ).first()
 

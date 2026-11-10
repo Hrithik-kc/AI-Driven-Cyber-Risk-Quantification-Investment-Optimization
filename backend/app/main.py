@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db, init_db
 from backend.app.models import Assessment, Control
 from backend.app.engine.math_engine import run_monte_carlo, optimize_investments
@@ -600,12 +601,17 @@ def root():
 
 
 @app.post("/api/assess", response_model=AssessResponse)
-def assess_risk(req: AssessRequest, db: Session = Depends(get_db)):
+def assess_risk(
+    req: AssessRequest,
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
     """Run Monte Carlo simulation and persist the result."""
     result = run_monte_carlo(lef=req.lef, lm_mean=req.lm_mean, lm_std=req.lm_std)
 
     # Persist the assessment
     assessment = Assessment(
+        tenant_id=tenant_id,
         lef=req.lef,
         lm_mean=req.lm_mean,
         lm_std=req.lm_std,
@@ -616,6 +622,23 @@ def assess_risk(req: AssessRequest, db: Session = Depends(get_db)):
     db.add(assessment)
     db.commit()
 
+    # Emit webhook event
+    try:
+        from backend.app.services.webhook_service import emit_event
+        emit_event(
+            db,
+            event_type="assessment.completed",
+            payload={
+                "assessment_id": assessment.id,
+                "eal": result["eal"],
+                "var_95": result["var_95"],
+                "cvar_95": result["cvar_95"],
+            },
+            tenant_id=tenant_id,
+        )
+    except Exception:
+        pass
+
     return AssessResponse(
         eal=result["eal"],
         var_95=result["var_95"],
@@ -625,14 +648,18 @@ def assess_risk(req: AssessRequest, db: Session = Depends(get_db)):
 
 
 @app.post("/api/optimize", response_model=OptimizeResponse)
-def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
+def optimize(
+    req: OptimizeRequest,
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
     """Run budget-constrained optimization against stored controls to minimize residual EAL."""
     # Fetch the latest assessment as baseline reference if not overridden
-    latest: Assessment | None = (
-        db.query(Assessment).order_by(Assessment.id.desc()).first()
-    )
+    ass_q = db.query(Assessment)
+    if tenant_id:
+        ass_q = ass_q.filter(Assessment.tenant_id == tenant_id)
+    latest: Assessment | None = ass_q.order_by(Assessment.id.desc()).first()
     if latest is None and req.baseline_eal is None:
-        from fastapi import HTTPException
         raise HTTPException(
             status_code=400,
             detail="No assessment found and no baseline_eal provided. Run /api/assess first.",
@@ -642,8 +669,11 @@ def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
     baseline_var = latest.var_95 if latest is not None else None
     baseline_cvar = latest.cvar_95 if latest is not None else None
 
-    # Fetch all controls from DB
-    controls_db = db.query(Control).all()
+    # Fetch controls from DB for this tenant
+    ctrl_q = db.query(Control)
+    if tenant_id:
+        ctrl_q = ctrl_q.filter(Control.tenant_id == tenant_id)
+    controls_db = ctrl_q.all() or db.query(Control).all()
     controls_list: list[dict[str, Any]] = [
         {
             "id": c.id,
@@ -665,6 +695,24 @@ def optimize(req: OptimizeRequest, db: Session = Depends(get_db)):
             baseline_var=baseline_var,
             baseline_cvar=baseline_cvar,
         )
+
+        # Emit webhook event
+        try:
+            from backend.app.services.webhook_service import emit_event
+            emit_event(
+                db,
+                event_type="optimization.completed",
+                payload={
+                    "budget": req.budget,
+                    "total_cost": result.get("total_cost"),
+                    "residual_eal": result.get("residual_eal"),
+                    "selected_count": len(result.get("selected_controls", [])),
+                },
+                tenant_id=tenant_id,
+            )
+        except Exception:
+            pass
+
         return OptimizeResponse(**result)
     except Exception as e:
         logger.error("Optimization failed: %s", e)
