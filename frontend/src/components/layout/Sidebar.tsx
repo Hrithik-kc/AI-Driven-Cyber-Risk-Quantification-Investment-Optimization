@@ -28,16 +28,16 @@ interface NavItem {
 
 const NAVIGATION_ITEMS: NavItem[] = [
   { name: "Overview", href: "/overview", icon: LayoutDashboard, implemented: true },
-  { name: "Assets", href: "/assets", icon: Server, implemented: false },
-  { name: "Vulnerabilities", href: "/vulnerabilities", icon: ShieldAlert, implemented: false },
-  { name: "Risk Analysis", href: "/risk-analysis", icon: TrendingUp, implemented: false },
-  { name: "Scenarios and Stress Tests", href: "/scenarios", icon: Activity, implemented: false },
-  { name: "Investments and Remediation", href: "/investments", icon: Calculator, implemented: false },
+  { name: "Assets", href: "/assets", icon: Server, implemented: true },
+  { name: "Vulnerabilities", href: "/vulnerabilities", icon: ShieldAlert, implemented: true },
+  { name: "Risk Analysis", href: "/risk-analysis", icon: TrendingUp, implemented: true },
+  { name: "Scenarios and Stress Tests", href: "/scenarios", icon: Activity, implemented: true },
+  { name: "Investments and Remediation", href: "/investments", icon: Calculator, implemented: true },
   { name: "Data Sources", href: "/data-sources", icon: Database, implemented: true },
-  { name: "Governance Mapping", href: "/governance", icon: FileCheck2, implemented: false },
-  { name: "Assessment History", href: "/history", icon: History, implemented: false },
-  { name: "Reports", href: "/reports", icon: FileSpreadsheet, implemented: false },
-  { name: "Methodology", href: "/methodology", icon: BookOpen, implemented: false },
+  { name: "Governance Mapping", href: "/governance", icon: FileCheck2, implemented: true },
+  { name: "Assessment History", href: "/history", icon: History, implemented: true },
+  { name: "Reports", href: "/reports", icon: FileSpreadsheet, implemented: true },
+  { name: "Methodology", href: "/methodology", icon: BookOpen, implemented: true },
 ];
 
 interface SidebarProps {
