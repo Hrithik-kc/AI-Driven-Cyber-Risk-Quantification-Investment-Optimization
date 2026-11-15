@@ -62,6 +62,12 @@ BLOCKED_IP_NETWORKS = [
 
 def _is_ip_address_blocked(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """Check if an IP address belongs to loopback, private, link-local, or cloud metadata ranges."""
+    # Handle NAT64 well-known prefix (RFC 6052 64:ff9b::/96) by inspecting embedded IPv4
+    nat64_net = ipaddress.ip_network("64:ff9b::/96")
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj in nat64_net:
+        embedded_v4 = ipaddress.IPv4Address(ip_obj.packed[-4:])
+        return _is_ip_address_blocked(embedded_v4)
+
     if (
         ip_obj.is_loopback
         or ip_obj.is_private

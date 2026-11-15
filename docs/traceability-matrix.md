@@ -37,3 +37,14 @@
 | FR-34 | User authentication & RBAC | implemented | `backend/app/core/security.py`, `backend/app/core/rbac.py`, `backend/app/services/user_service.py`, `backend/app/api/routes/auth.py`, `backend/app/api/routes/users.py`, `backend/app/models.py` (`UserRecord`, `TokenBlocklistRecord`), `backend/app/api/deps.py` (`get_current_user`, `require_role`, `require_permission`) | `backend/tests/unit/test_fr34_rbac.py` (13/13 passed), `test_enterprise_verification.py` |
 | FR-35 | Multi-tenant enterprise partitioning | implemented | `backend/app/models.py` (`TenantRecord`, `TenantMembershipRecord`, `tenant_id` across domain tables), `backend/app/services/tenant_service.py`, `backend/app/api/routes/tenants.py`, `backend/app/api/deps.py` (`get_current_tenant`), `backend/alembic/versions/005_enterprise_rbac_tenancy_webhooks.py` | `backend/tests/unit/test_fr35_multitenancy.py` (9/9 passed), `test_enterprise_verification.py` |
 | FR-36 | Automated workflow webhooks | implemented | `backend/app/models.py` (`WebhookRecord`, `WebhookEventRecord`, `WebhookDeliveryRecord`), `backend/app/services/webhook_service.py`, `backend/app/api/routes/webhooks.py`, HMAC-SHA256 signing, SSRF mitigation, outbox queuing & retries | `backend/tests/unit/test_fr36_webhooks.py` (10/10 passed), `test_enterprise_verification.py` |
+
+## End-to-End & Automated Test Verification Summary
+
+| Test Suite / Journey | Target / Scope | Status | Evidence |
+|----------------------|----------------|--------|----------|
+| **Backend Test Suite** | 354 Automated Unit, Integration & API Tests across all 36 FRs | **PASSED (354/354)** | `pytest backend/tests` (0 failures, 26.45s) |
+| **Primary User Journey E2E** | Full lifecycle: Health -> CSV Ingestion -> Asset/Vuln Query -> Monte Carlo Assessment -> Stress Testing -> Control Optimization -> Recommendations -> NIST CSF Mapping -> PDF/CSV Export -> Dashboard History | **PASSED** | `backend/tests/e2e/test_full_workflow.py` |
+| **Source Ingestion & Refresh E2E** | Automated monitoring run -> event ingestion -> drift & refresh pipeline | **PASSED** | `backend/tests/e2e/test_fr21_fr22_fr23_pipeline.py` |
+| **Frontend Automated Tests** | Formatting (INR currency, percent, dates), API Client error normalization & timeouts, query string serialization & URI path encoding | **PASSED (9/9)** | `frontend/tests/*.test.ts` (node --test runner, 3 suites) |
+| **Frontend Production Build** | Static generation & TypeScript verification across all 15 routes | **PASSED (15/15)** | `npm run build` (Turbopack, Next.js 16.4.3) |
+

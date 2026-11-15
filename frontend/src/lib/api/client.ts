@@ -3,7 +3,7 @@
  * Handles timeouts, network errors, and normalizes errors to {code, message, details}.
  */
 
-import { ApiErrorPayload } from "../types/api";
+import type { ApiErrorPayload } from "../types/api";
 
 export class ApiClientError extends Error {
   public code: string;
