@@ -1,0 +1,9 @@
+asset_id,asset_type,criticality,asset_value_inr,internet_exposed,owner,service_id,source,source_date
+AST-SRV-101,server,Critical,8500000,true,SecOps,SRV-PAYMENT,SyntheticGen,2026-11-19T08:33:18Z
+AST-DB-102,database,Critical,15000000,false,DBATeam,SRV-CORE-DB,SyntheticGen,2026-11-19T08:33:18Z
+AST-API-103,cloud_resource,High,4500000,true,CloudInfra,SRV-PORTAL,SyntheticGen,2026-11-19T08:33:18Z
+AST-AUTH-104,server,Critical,6000000,false,IAMTeam,SRV-AUTH,SyntheticGen,2026-11-19T08:33:18Z
+AST-WS-105,workstation,Low,200000,false,EndUserIT,SRV-INTERNAL,SyntheticGen,2026-11-19T08:33:18Z
+AST-APP-106,application,High,3200000,true,DevOps,SRV-PORTAL,SyntheticGen,2026-11-19T08:33:18Z
+AST-DB-107,database,High,7500000,false,DataTeam,SRV-ANALYTICS,SyntheticGen,2026-11-19T08:33:18Z
+AST-GW-108,network_device,Critical,5000000,true,NetOps,SRV-EDGE,SyntheticGen,2026-11-19T08:33:18Z

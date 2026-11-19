@@ -10,7 +10,7 @@ Tests follow AGENTS.md rules:
 
 import pytest
 import numpy as np
-from backend.app.engine.simulation import run_monte_carlo
+from backend.app.engine.simulation import run_monte_carlo, compute_loss_exceedance_curve
 
 
 def test_monte_carlo_zero_frequency():
@@ -59,3 +59,47 @@ def test_monte_carlo_invalid_parameters():
 
     with pytest.raises(ValueError, match="Iterations must be > 0"):
         run_monte_carlo(lef=0.5, lm_mean=100_000.0, lm_std=1.0, iterations=0)
+
+
+def test_loss_exceedance_curve_empty():
+    """Empty losses input should yield empty curve."""
+    assert compute_loss_exceedance_curve([]) == []
+
+
+def test_loss_exceedance_curve_all_zeros():
+    """When all losses are zero, curve reflects 0 loss."""
+    curve = compute_loss_exceedance_curve([0.0, 0.0, 0.0])
+    assert len(curve) >= 1
+    assert curve[0]["loss"] == 0.0
+    assert curve[0]["exceedance_probability"] == 0.0
+
+
+def test_loss_exceedance_curve_monotonicity():
+    """Points must be sorted by loss ascending and exceedance probability descending."""
+    sim = run_monte_carlo(lef=0.4, lm_mean=2_000_000.0, lm_std=1.0, iterations=5000, seed=42)
+    curve = compute_loss_exceedance_curve(sim["annual_losses"], num_points=50)
+
+    assert len(curve) > 10
+    prev_loss = -1.0
+    prev_prob = 1.01
+
+    for pt in curve:
+        loss = pt["loss"]
+        prob = pt["exceedance_probability"]
+        assert 0.0 <= prob <= 1.0, f"Probability {prob} out of bounds"
+        assert loss >= prev_loss, f"Loss {loss} not non-decreasing (prev: {prev_loss})"
+        assert prob <= prev_prob + 1e-6, f"Prob {prob} not non-increasing (prev: {prev_prob})"
+        prev_loss = loss
+        prev_prob = prob
+
+
+def test_loss_exceedance_curve_var95_alignment():
+    """The 5% exceedance point should align with the 95th percentile (VaR-95%)."""
+    sim = run_monte_carlo(lef=0.5, lm_mean=1_000_000.0, lm_std=1.0, iterations=10_000, seed=123)
+    curve = compute_loss_exceedance_curve(sim["annual_losses"])
+
+    var_point = next((pt for pt in curve if abs(pt["exceedance_probability"] - 0.05) < 1e-4), None)
+    assert var_point is not None, "Point for 0.05 exceedance probability must exist"
+    # The loss at 0.05 exceedance probability should match VaR-95 within rounding
+    assert abs(var_point["loss"] - sim["var_95"]) < 2.0
+

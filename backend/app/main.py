@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db, init_db
 from backend.app.models import Assessment, Control
-from backend.app.engine.math_engine import run_monte_carlo, optimize_investments
+from backend.app.engine.math_engine import run_monte_carlo, optimize_investments, compute_loss_exceedance_curve
 from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.risk import router as ml_router
 from backend.app.api.routes.reports import router as reports_router
@@ -62,11 +62,25 @@ class AssessRequest(BaseModel):
     lm_std: float = Field(..., ge=0, description="Loss Magnitude std dev (lognormal σ)")
 
 
+class ExceedancePoint(BaseModel):
+    loss: float
+    exceedance_probability: float
+
+
+class ExceedanceResponse(BaseModel):
+    eal: float
+    var_95: float
+    cvar_95: float
+    iterations: int
+    curve: list[ExceedancePoint]
+
+
 class AssessResponse(BaseModel):
     eal: float
     var_95: float
     cvar_95: float
     iterations: int
+    curve: list[ExceedancePoint] | None = None
 
 
 class OptimizeRequest(BaseModel):
@@ -133,9 +147,10 @@ class AssessmentOut(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: create DB tables.  Shutdown: nothing special."""
+    """Startup: create DB tables without automatic hardcoded seeds unless requested."""
     init_db()
-    _seed_controls_if_empty()
+    if os.getenv("ENABLE_DEFAULT_SEED", "false").lower() in ("true", "1", "yes"):
+        _seed_controls_if_empty()
     yield
 
 
@@ -639,11 +654,60 @@ def assess_risk(
     except Exception:
         pass
 
+    curve_pts = compute_loss_exceedance_curve(result["annual_losses"])
     return AssessResponse(
         eal=result["eal"],
         var_95=result["var_95"],
         cvar_95=result["cvar_95"],
         iterations=result["iterations"],
+        curve=[ExceedancePoint(**pt) for pt in curve_pts],
+    )
+
+
+@app.post("/api/assess/exceedance", response_model=ExceedanceResponse)
+def calculate_exceedance_curve_post(
+    req: AssessRequest,
+):
+    """Run Monte Carlo simulation and return empirical loss exceedance curve data."""
+    result = run_monte_carlo(lef=req.lef, lm_mean=req.lm_mean, lm_std=req.lm_std)
+    curve_pts = compute_loss_exceedance_curve(result["annual_losses"])
+    return ExceedanceResponse(
+        eal=result["eal"],
+        var_95=result["var_95"],
+        cvar_95=result["cvar_95"],
+        iterations=result["iterations"],
+        curve=[ExceedancePoint(**pt) for pt in curve_pts],
+    )
+
+
+@app.get("/api/assess/exceedance", response_model=ExceedanceResponse)
+def get_exceedance_curve_get(
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Retrieve loss exceedance curve corresponding to the latest assessment."""
+    ass_q = db.query(Assessment)
+    if tenant_id:
+        ass_q = ass_q.filter(Assessment.tenant_id == tenant_id)
+    latest = ass_q.order_by(Assessment.timestamp.desc()).first()
+
+    if latest is None:
+        return ExceedanceResponse(
+            eal=0.0,
+            var_95=0.0,
+            cvar_95=0.0,
+            iterations=0,
+            curve=[],
+        )
+
+    result = run_monte_carlo(lef=latest.lef, lm_mean=latest.lm_mean, lm_std=latest.lm_std)
+    curve_pts = compute_loss_exceedance_curve(result["annual_losses"])
+    return ExceedanceResponse(
+        eal=result["eal"],
+        var_95=result["var_95"],
+        cvar_95=result["cvar_95"],
+        iterations=result["iterations"],
+        curve=[ExceedancePoint(**pt) for pt in curve_pts],
     )
 
 

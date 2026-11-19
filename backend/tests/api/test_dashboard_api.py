@@ -112,3 +112,26 @@ def test_general_dashboard_overview():
     assert "executive" in data
     assert "technical_summary" in data
     assert "timestamp" in data
+def test_loss_exceedance_curve_post_and_get_endpoints():
+    """Verify POST and GET /api/assess/exceedance return valid curve arrays."""
+    # Test POST
+    post_res = client.post(
+        "/api/assess/exceedance",
+        json={"lef": 0.4, "lm_mean": 2_000_000.0, "lm_std": 1.1},
+    )
+    assert post_res.status_code == 200
+    pdata = post_res.json()
+    assert "curve" in pdata
+    assert "eal" in pdata
+    assert "var_95" in pdata
+    assert "cvar_95" in pdata
+    assert len(pdata["curve"]) >= 10
+    assert pdata["curve"][0]["loss"] >= 0.0
+    assert 0.0 <= pdata["curve"][0]["exceedance_probability"] <= 1.0
+
+    # Test GET
+    get_res = client.get("/api/assess/exceedance")
+    assert get_res.status_code == 200
+    gdata = get_res.json()
+    assert "curve" in gdata
+    assert len(gdata["curve"]) >= 10
