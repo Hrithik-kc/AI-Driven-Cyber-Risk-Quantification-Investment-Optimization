@@ -85,13 +85,18 @@ def test_export_historical_assessment_csv_and_pdf():
     assert dash_res.status_code == 200
     history = dash_res.json()
     assert len(history) > 0
-    latest_id = history[-1]["id"]
+    if isinstance(history, dict) and "executive" in history:
+        latest_id = history["executive"]["assessment_id"]
+        eal_val = str(history["executive"]["metrics"]["baseline_eal"]["value"])
+    else:
+        latest_id = history[-1]["id"]
+        eal_val = str(history[-1]["eal"])
 
     # Export this assessment as CSV
     csv_res = client.get(f"/api/reports/export/assessment/{latest_id}/csv")
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.headers["content-type"]
-    assert "200000" in csv_res.text or str(history[-1]["eal"]) in csv_res.text
+    assert "200000" in csv_res.text or eal_val in csv_res.text
 
     # Export this assessment as PDF
     pdf_res = client.get(f"/api/reports/export/assessment/{latest_id}/pdf")

@@ -1,0 +1,7 @@
+control_id,control_name,cost_inr,effectiveness_assumption,maturity_level,status,scope,rationale,dependencies
+CTRL-WAF,Web Application Firewall,15000,0.30,4,active,Perimeter and Web Applications,Blocks OWASP top 10 web injection and exploit attempts,
+CTRL-EDR,Endpoint Detection and Response,25000,0.25,4,active,Corporate and Server Endpoints,Real-time process telemetry and behavioral containment,
+CTRL-MFA,Multi-Factor Authentication Rollout,10000,0.20,3,active,Identity and Access Management,FIDO2 / TOTP enforcement on corporate and privileged portals,
+CTRL-PATCH,Automated Patch Management,8000,0.15,3,active,Operating Systems and Third-party Software,SLA-backed vulnerability remediation within 14 days,
+CTRL-TRAIN,Security Awareness Training,5000,0.10,2,active,All Personnel,Quarterly simulated phishing and secure coding courses,
+CTRL-BACKUP,Immutable Offline Backups,20000,0.35,4,active,Core Databases and Business Records,Air-gapped immutable snapshots ensuring ransomware recoverability,

@@ -1,0 +1,9 @@
+mapping_id,framework_id,framework_control_or_outcome,function_id,category_id,control_id,evidence_ref,mapping_rationale,review_status,implementation_status,source,source_date
+MAP-001,NIST_CSF_2_0,PR.IR-01,PR,PR.IR,CTRL-WAF,EVID-WAF-CONF-2026,WAF configuration enforces web communication inspection and filtering,mapped,implemented,SecOpsAudit,2026-10-15T10:00:00Z
+MAP-002,NIST_CSF_2_0,DE.CM-09,DE,DE.CM,CTRL-EDR,EVID-EDR-AGENT-V12,EDR sensors deployed on 98% of company workstations and servers,mapped,implemented,CrowdStrikeConsole,2026-10-15T10:00:00Z
+MAP-003,NIST_CSF_2_0,PR.AA-03,PR,PR.AA,CTRL-MFA,EVID-IDP-MFA-POLICY,Okta MFA policy requires hardware tokens or authenticator app for all users,mapped,implemented,IAMReview,2026-10-16T11:30:00Z
+MAP-004,NIST_CSF_2_0,PR.PS-02,PR,PR.PS,CTRL-PATCH,EVID-WSUS-REPORT-Q3,Automated patch deployment window scheduled weekly for high and critical CVEs,mapped,implemented,ITSMReport,2026-10-17T09:15:00Z
+MAP-005,NIST_CSF_2_0,PR.AT-01,PR,PR.AT,CTRL-TRAIN,EVID-LMS-COMPLETION-85,85% of employees completed annual cybersecurity awareness training,mapped,review_required,HRCompliance,2026-10-17T09:15:00Z
+MAP-006,NIST_CSF_2_0,PR.DS-10,PR,PR.DS,CTRL-BACKUP,EVID-VEEAM-AIRGAP-TEST,Daily air-gapped immutable backup jobs verified with monthly restoration drills,mapped,implemented,DisasterRecoveryTeam,2026-10-18T14:20:00Z
+MAP-007,NIST_CSF_2_0,ID.AM-01,ID,ID.AM,CTRL-ASSET-INV,,Asset inventory tracked in ServiceNow but missing automated reconciliation,evidence_missing,in_progress,InternalAudit,2026-10-19T08:00:00Z
+MAP-008,NIST_CSF_2_0,RS.MA-01,RS,RS.MA,CTRL-IRP-PLAN,,Incident response playbook documented in 2024 requires tabletop re-validation,review_required,planned,SecOpsLeadership,2026-10-20T10:00:00Z

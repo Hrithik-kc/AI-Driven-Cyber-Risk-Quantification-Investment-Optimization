@@ -1,0 +1,17 @@
+scenario_id,event_frequency_per_year,loss_magnitude_inr,source_or_rationale
+SCN-RANSOMWARE-01,0.25,25000000,Industry telemetry from Verizon DBIR 2026 ransomware analysis on core servers
+SCN-DATA-BREACH-01,0.15,45000000,Historical IBM Cost of a Data Breach report benchmark for financial records
+SCN-DDOS-01,1.2,3500000,Quarterly Cloudflare edge telemetry on customer portal denial of service
+SCN-SUPPLY-CHAIN-01,0.08,30000000,ENISA supply chain compromise impact assessment for vendor API integration
+SCN-INSIDER-01,0.12,12000000,CISA insider threat mitigation guide modeling database exfiltration
+SCN-CLOUD-LEAK-01,0.40,8000000,Snyk state of cloud security report for public S3 bucket misconfigurations
+SCN-PHISHING-CRED-01,2.5,4500000,Proofpoint state of phishing annual report for executive credential harvesting
+SCN-API-ABUSE-01,0.8,6000000,OWASP API Security Top 10 automated account takeover analysis
+SCN-ENDPOINT-MALWARE-01,1.5,2500000,CrowdStrike Global Threat Report endpoint containment baseline
+SCN-ROUTER-EXPLOIT-01,0.05,18000000,Mandiant edge infrastructure zero-day impact assessment
+SCN-BC-DISASTER-01,0.02,60000000,Internal disaster recovery BIA assessment for primary datacenter outage
+SCN-EMAIL-FRAUD-01,0.60,5000000,FBI IC3 business email compromise losses benchmark
+SCN-DEV-PIPELINE-01,0.30,7500000,SLSA framework assessment for CI/CD build artifact tampering
+SCN-IOT-BOTNET-01,0.50,2000000,Internal network security audit on perimeter camera subnets
+SCN-KEY-COMPROMISE-01,0.04,35000000,Hardware security module cryptographic key exposure scenario model
+

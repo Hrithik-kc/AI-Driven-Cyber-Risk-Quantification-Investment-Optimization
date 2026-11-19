@@ -53,6 +53,17 @@ def run_monte_carlo(
         raise ValueError(f"LM mean must be > 0; got {lm_mean}")
     if lm_std < 0:
         raise ValueError(f"LM std must be >= 0; got {lm_std}")
+    if iterations <= 0:
+        raise ValueError(f"Iterations must be > 0; got {iterations}")
+
+    if lef == 0.0:
+        return {
+            "eal": 0.0,
+            "var_95": 0.0,
+            "cvar_95": 0.0,
+            "iterations": iterations,
+            "annual_losses": np.zeros(iterations, dtype=float), # type: ignore
+        }
 
     rng = np.random.default_rng(seed)
 
@@ -80,8 +91,64 @@ def run_monte_carlo(
         "var_95": round(var_95, 2),
         "cvar_95": round(cvar_95, 2),
         "iterations": iterations,
-        "annual_losses": annual_losses,
+        "annual_losses": annual_losses, # type: ignore
     }
+
+
+def compute_loss_exceedance_curve(
+    annual_losses: np.ndarray | list[float],
+    num_points: int = 100,
+) -> list[dict[str, float]]:
+    """Compute the Loss Exceedance Curve (LEC) from simulated annual losses.
+
+    Maps loss levels x to exceedance probability P(Loss >= x).
+    Returns an array of dicts with keys "loss" and "exceedance_probability"
+    ordered by loss ascending, with probability monotonically decreasing from 1.0 to ~0.0.
+
+    Parameters
+    ----------
+    annual_losses : np.ndarray or list of float
+        Simulated annual loss amounts.
+    num_points : int, optional
+        Target resolution of points on the curve (default 100).
+
+    Returns
+    -------
+    list of dict with keys "loss" (float) and "exceedance_probability" (float).
+    """
+    losses = np.asarray(annual_losses, dtype=float)
+    if len(losses) == 0:
+        return []
+
+    if np.all(losses <= 0.0):
+        return [{"loss": 0.0, "exceedance_probability": 0.0}]
+
+    raw_pcts = np.linspace(0.0, 99.5, max(10, num_points))
+    pcts = np.sort(np.unique(np.concatenate([raw_pcts, [95.0, 99.9]])))
+
+    loss_quantiles = np.percentile(losses, pcts)
+
+    curve: list[dict[str, float]] = []
+    seen_losses: set[float] = set()
+
+    for pct, loss_val in zip(pcts, loss_quantiles):
+        rounded_loss = round(float(loss_val), 2)
+        exceed_prob = round(float(1.0 - (pct / 100.0)), 4)
+
+        if rounded_loss == 0.0 and 0.0 in seen_losses:
+            continue
+        seen_losses.add(rounded_loss)
+
+        curve.append({
+            "loss": rounded_loss,
+            "exceedance_probability": exceed_prob,
+        })
+
+    if not curve or curve[0]["loss"] > 0:
+        curve.insert(0, {"loss": 0.0, "exceedance_probability": 1.0})
+
+    return curve
+
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +157,13 @@ def run_monte_carlo(
 # Module D: Budget-Constrained Control Optimization (Residual EAL Minimization)
 # ---------------------------------------------------------------------------
 
-from backend.app.engine.optimizer.solve import optimize_control_portfolio
+try:
+    from backend.app.engine.optimizer.solve import optimize_control_portfolio
+except ModuleNotFoundError:
+    try:
+        from app.engine.optimizer.solve import optimize_control_portfolio
+    except ModuleNotFoundError:
+        from optimizer.solve import optimize_control_portfolio
 
 
 def optimize_investments(

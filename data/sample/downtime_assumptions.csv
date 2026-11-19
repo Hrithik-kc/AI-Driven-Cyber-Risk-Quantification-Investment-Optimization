@@ -1,0 +1,6 @@
+scenario_id,service_id,asset_id,outage_duration_hours,downtime_cost_per_hour_inr,included_cost_categories,already_in_loss_magnitude,direct_loss_inr,source,source_date
+SCN-RANSOMWARE-01,SRV-PAYMENT,AST-101,24.0,250000.0,lost_revenue;productivity_loss;contractual_penalties,false,1500000.0,BusinessImpactAnalysis,2026-10-15T10:00:00Z
+SCN-RANSOMWARE-01,SRV-CORE-DB,AST-102,48.0,400000.0,lost_revenue;data_restoration;regulatory_penalties,false,3000000.0,BusinessImpactAnalysis,2026-10-15T10:00:00Z
+SCN-DDOS-01,SRV-PORTAL,AST-103,12.0,120000.0,lost_sales;brand_reputation,true,200000.0,IncidentAssumptionsBIA,2026-10-16T11:30:00Z
+SCN-DATA-BREACH-01,SRV-AUTH,AST-104,8.0,300000.0,forensics;legal_counsel;notification,false,2500000.0,SecurityRiskRegistry,2026-10-17T09:15:00Z
+SCN-ROUTER-EXPLOIT-01,SRV-GATEWAY,AST-105,16.0,180000.0,lost_connectivity;lost_sales,false,800000.0,NetworkOpsBIA,2026-10-17T09:15:00Z

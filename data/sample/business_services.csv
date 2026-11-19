@@ -1,0 +1,9 @@
+service_id,name,criticality,owner,dependencies,source,source_date
+SRV-PAYMENT,Payment Processing Service,Critical,FinOps,SRV-CORE-DB;SRV-AUTH,ServiceCatalog,2026-10-15T10:00:00Z
+SRV-CORE-DB,Core Transaction Database,Critical,DataTeam,,ServiceCatalog,2026-10-15T10:00:00Z
+SRV-PORTAL,Customer Web Portal,High,WebEngineering,SRV-PAYMENT;SRV-AUTH,ServiceCatalog,2026-10-16T11:30:00Z
+SRV-AUTH,Identity & Authentication Authority,Critical,CloudInfra,SRV-CORE-DB,ServiceCatalog,2026-10-17T09:15:00Z
+SRV-GATEWAY,Perimeter API Gateway,High,NetOps,,ServiceCatalog,2026-10-17T09:15:00Z
+SRV-INTERNAL-API,Core Internal Microservices,High,Engineering,SRV-CORE-DB,ServiceCatalog,2026-10-18T14:20:00Z
+SRV-K8S-CLUSTER,Production Container Platform,Critical,PlatformTeam,SRV-GATEWAY,ServiceCatalog,2026-10-22T16:45:00Z
+SRV-SIEM,Security Telemetry & SIEM,Medium,SecOps,,ServiceCatalog,2026-10-21T12:00:00Z

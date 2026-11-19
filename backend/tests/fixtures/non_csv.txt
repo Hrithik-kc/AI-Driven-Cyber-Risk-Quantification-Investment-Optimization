@@ -1,0 +1,2 @@
+This is a plain text file, not a valid CSV format.
+Binary or arbitrary logs here.
