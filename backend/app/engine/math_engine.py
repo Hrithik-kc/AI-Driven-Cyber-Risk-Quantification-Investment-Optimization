@@ -62,7 +62,7 @@ def run_monte_carlo(
             "var_95": 0.0,
             "cvar_95": 0.0,
             "iterations": iterations,
-            "annual_losses": np.zeros(iterations, dtype=float),
+            "annual_losses": np.zeros(iterations, dtype=float), # type: ignore
         }
 
     rng = np.random.default_rng(seed)
@@ -91,7 +91,7 @@ def run_monte_carlo(
         "var_95": round(var_95, 2),
         "cvar_95": round(cvar_95, 2),
         "iterations": iterations,
-        "annual_losses": annual_losses,
+        "annual_losses": annual_losses, # type: ignore
     }
 
 
