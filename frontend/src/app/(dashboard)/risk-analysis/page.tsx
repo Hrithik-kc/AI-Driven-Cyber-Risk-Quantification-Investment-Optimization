@@ -11,11 +11,15 @@ import {
   Sparkles,
   Layers,
   Info,
+  LineChart as LineChartIcon,
 } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  ReferenceLine,
   XAxis,
   YAxis,
   Tooltip,
@@ -23,7 +27,7 @@ import {
   Legend,
 } from "recharts";
 import { getExecutiveDashboard } from "@/lib/api/dashboard";
-import { runNewAssessment } from "@/lib/api/history";
+import { runNewAssessment, getExceedanceCurve, ExceedancePoint } from "@/lib/api/history";
 import { ExecutiveDashboardResponse } from "@/lib/types/api";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { StateView } from "@/components/status/StateView";
@@ -41,19 +45,42 @@ export default function RiskAnalysisPage() {
   const [simulating, setSimulating] = useState(false);
   const [simSuccessMsg, setSimSuccessMsg] = useState<string | null>(null);
 
+  // Loss Exceedance Curve state
+  const [curveData, setCurveData] = useState<ExceedancePoint[]>([]);
+  const [curveLoading, setCurveLoading] = useState(false);
+
+  const fetchCurve = useCallback(async (lef?: number, lmMean?: number, lmStd?: number) => {
+    setCurveLoading(true);
+    try {
+      const payload =
+        lef !== undefined && lmMean !== undefined && lmStd !== undefined
+          ? { lef, lm_mean: lmMean, lm_std: lmStd }
+          : undefined;
+      const res = await getExceedanceCurve(payload);
+      if (res && res.curve) {
+        setCurveData(res.curve);
+      }
+    } catch (err: unknown) {
+      console.warn("Could not load loss exceedance curve:", err);
+    } finally {
+      setCurveLoading(false);
+    }
+  }, []);
+
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await getExecutiveDashboard();
       setData(res);
+      await fetchCurve();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load risk analysis";
       setError(msg);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchCurve]);
 
   useEffect(() => {
     fetchDashboard();
@@ -64,12 +91,17 @@ export default function RiskAnalysisPage() {
     setSimulating(true);
     setSimSuccessMsg(null);
     try {
-      await runNewAssessment({
+      const result = await runNewAssessment({
         lef: simLef,
         lm_mean: simLmMean,
         lm_std: simLmStd,
       });
       setSimSuccessMsg("New Monte Carlo assessment run and persisted successfully!");
+      if (result.curve && result.curve.length > 0) {
+        setCurveData(result.curve);
+      } else {
+        await fetchCurve(simLef, simLmMean, simLmStd);
+      }
       await fetchDashboard();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Assessment run failed";
@@ -229,6 +261,119 @@ export default function RiskAnalysisPage() {
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* Loss Exceedance Curve (LEC) & Tail Risk LineChart */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
+              <div className="flex items-center gap-2">
+                <LineChartIcon className="h-5 w-5 text-indigo-500" />
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Empirical Loss Exceedance Curve (LEC)
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Probability P(Loss ≥ x) of annual cyber losses exceeding threshold x across 10,000 Monte Carlo iterations
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-pink-50 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300">
+                  <span className="h-2 w-2 rounded-full bg-pink-500 inline-block" />
+                  VaR 95%: {formatINR(varValue)}
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
+                  <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
+                  CVaR 95%: {formatINR(cvarValue)}
+                </span>
+              </div>
+            </div>
+
+            {curveLoading ? (
+              <div className="h-80 flex items-center justify-center">
+                <StateView state="loading" message="Computing loss exceedance distribution..." />
+              </div>
+            ) : curveData.length > 0 ? (
+              <div className="h-80 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={curveData}
+                    margin={{ top: 15, right: 30, left: 15, bottom: 25 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                    <XAxis
+                      dataKey="loss"
+                      type="number"
+                      domain={["auto", "auto"]}
+                      tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`}
+                      tick={{ fontSize: 11 }}
+                    />
+                    <YAxis
+                      dataKey="exceedance_probability"
+                      domain={[0, 1]}
+                      tickFormatter={(val) => `${(val * 100).toFixed(0)}%`}
+                      tick={{ fontSize: 11 }}
+                    />
+                    <Tooltip
+                      formatter={(val: any, name?: any) => [
+                        name === "Exceedance Probability"
+                          ? `${(Number(val) * 100).toFixed(2)}%`
+                          : formatINR(Number(val)),
+                        name,
+                      ]}
+                      labelFormatter={(label: any) => `Loss Threshold: ${formatINR(Number(label))}`}
+                    />
+                    <Legend verticalAlign="top" height={36} />
+                    <Line
+                      type="monotone"
+                      dataKey="exceedance_probability"
+                      stroke="#6366f1"
+                      strokeWidth={2.5}
+                      dot={false}
+                      activeDot={{ r: 5 }}
+                      name="Exceedance Probability"
+                    />
+                    {varValue > 0 && (
+                      <ReferenceLine
+                        x={varValue}
+                        stroke="#ec4899"
+                        strokeWidth={2}
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `VaR-95% (${formatINR(varValue)})`,
+                          fill: "#ec4899",
+                          fontSize: 10,
+                          position: "insideTopRight",
+                        }}
+                      />
+                    )}
+                    {cvarValue > 0 && (
+                      <ReferenceLine
+                        x={cvarValue}
+                        stroke="#f59e0b"
+                        strokeWidth={2}
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `CVaR-95% (${formatINR(cvarValue)})`,
+                          fill: "#f59e0b",
+                          fontSize: 10,
+                          position: "insideTopLeft",
+                        }}
+                      />
+                    )}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 py-16 text-center">
+                Execute a Monte Carlo simulation above to generate the empirical Loss Exceedance Curve.
+              </p>
+            )}
+
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+              <span>X-axis: Financial Loss Threshold (INR) | Y-axis: Annual Exceedance Probability (0% - 100%)</span>
+              <span>Reference Markers: 95th Percentile VaR & Tail Conditional Expected Loss (CVaR)</span>
+            </div>
           </div>
 
           {/* Charts Row */}
