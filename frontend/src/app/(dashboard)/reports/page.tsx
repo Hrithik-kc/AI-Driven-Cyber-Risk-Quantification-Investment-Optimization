@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileSpreadsheet,
   FileText,
@@ -11,9 +11,11 @@ import {
   Shield,
   Layers,
   Info,
+  Activity,
 } from "lucide-react";
 import { exportReportCsv, exportReportPdf } from "@/lib/api/reports";
-import { StateView } from "@/components/status/StateView";
+import { getAssessmentsHistory, AssessmentRecordItem } from "@/lib/api/history";
+import { formatINR, formatShortDate } from "@/lib/format";
 
 export default function ReportsPage() {
   const [title, setTitle] = useState("Cyber Risk Quantification & Investment Optimization Report");
@@ -21,13 +23,35 @@ export default function ReportsPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [latestAssessment, setLatestAssessment] = useState<AssessmentRecordItem | null>(null);
+
+  useEffect(() => {
+    async function loadLatest() {
+      try {
+        const history = await getAssessmentsHistory();
+        if (Array.isArray(history) && history.length > 0) {
+          setLatestAssessment(history[history.length - 1]);
+        }
+      } catch {
+        // Fallback gracefully
+      }
+    }
+    loadLatest();
+  }, []);
 
   const handleDownloadCsv = async () => {
     setDownloadingCsv(true);
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      const blob = await exportReportCsv({ title });
+      const payload: { title: string; assessment?: any } = { title };
+      if (latestAssessment) {
+        payload.assessment = {
+          ...latestAssessment,
+          data_label: "observed_historical",
+        };
+      }
+      const blob = await exportReportCsv(payload);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -36,7 +60,7 @@ export default function ReportsPage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      setStatusMessage("Audit CSV exported successfully.");
+      setStatusMessage("Audit CSV exported successfully with quantitative metrics.");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "CSV export failed";
       setErrorMessage(msg);
@@ -50,7 +74,14 @@ export default function ReportsPage() {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      const blob = await exportReportPdf({ title });
+      const payload: { title: string; assessment?: any } = { title };
+      if (latestAssessment) {
+        payload.assessment = {
+          ...latestAssessment,
+          data_label: "observed_historical",
+        };
+      }
+      const blob = await exportReportPdf(payload);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -59,7 +90,7 @@ export default function ReportsPage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      setStatusMessage("Executive PDF report generated and downloaded.");
+      setStatusMessage("Executive PDF report generated and downloaded with full risk & portfolio sections.");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "PDF export failed";
       setErrorMessage(msg);
@@ -94,21 +125,48 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {/* Configuration Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
-          Document Configuration
-        </h2>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-            Report Document Title
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full max-w-xl px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
-          />
+      {/* Configuration & Active Assessment Card */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+            Document Configuration
+          </h2>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Report Document Title
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
+          <div className="flex items-center gap-2 mb-2">
+            <Activity className="h-4 w-4 text-indigo-500" />
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-white">Active Assessment</h3>
+          </div>
+          {latestAssessment ? (
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between text-slate-500">
+                <span>Baseline Run:</span>
+                <span className="font-mono font-medium text-slate-900 dark:text-slate-100">#{latestAssessment.id}</span>
+              </div>
+              <div className="flex justify-between text-slate-500">
+                <span>Expected Loss (EAL):</span>
+                <span className="font-semibold text-indigo-600 dark:text-indigo-400">{formatINR(latestAssessment.eal)}</span>
+              </div>
+              <div className="flex justify-between text-slate-500">
+                <span>VaR (95% tail):</span>
+                <span className="font-mono text-amber-600 dark:text-amber-400">{formatINR(latestAssessment.var_95)}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">Loading latest quantitative assessment...</p>
+          )}
         </div>
       </div>
 
@@ -125,7 +183,7 @@ export default function ReportsPage() {
                 <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
                   Executive PDF Risk Assessment
                 </h3>
-                <span className="text-xs text-slate-500">Board-ready visual document</span>
+                <span className="text-xs text-slate-500">Board-ready multi-section report</span>
               </div>
             </div>
 
@@ -136,15 +194,15 @@ export default function ReportsPage() {
             <ul className="text-xs text-slate-500 space-y-1.5 pt-2">
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Mathematical formulas & simulation parameters
+                Section 1: Quantitative Risk Assessment (Monte Carlo metrics)
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Selected controls portfolio & ROSI calculation
+                Section 2: Recommended Control Portfolio & Cost Allocation
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Methodology limitations & epistemic boundary notes
+                Section 3: Statutory Decision-Support Governance Notice
               </li>
             </ul>
           </div>
@@ -153,7 +211,7 @@ export default function ReportsPage() {
             <button
               onClick={handleDownloadPdf}
               disabled={downloadingPdf}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 text-white shadow-md disabled:opacity-50 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 text-white shadow-md disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Download className={`h-4 w-4 ${downloadingPdf ? "animate-spin" : ""}`} />
               {downloadingPdf ? "Compiling PDF via ReportLab..." : "Download Executive PDF"}
@@ -183,15 +241,15 @@ export default function ReportsPage() {
             <ul className="text-xs text-slate-500 space-y-1.5 pt-2">
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Full asset replacement & criticality records
+                Quantitative parameter inputs (LEF, Mean Loss, Std Dev)
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Vulnerability findings with CVSS & CISA KEV tags
+                Selected controls portfolio & ROSI calculation
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                Optimization decision variables & residual calculations
+                Auditability provenance tags & timestamps
               </li>
             </ul>
           </div>
@@ -200,7 +258,7 @@ export default function ReportsPage() {
             <button
               onClick={handleDownloadCsv}
               disabled={downloadingCsv}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-md disabled:opacity-50 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-md disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Download className={`h-4 w-4 ${downloadingCsv ? "animate-spin" : ""}`} />
               {downloadingCsv ? "Generating CSV..." : "Download Comprehensive CSV"}

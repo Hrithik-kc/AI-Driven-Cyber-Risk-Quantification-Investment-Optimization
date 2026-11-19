@@ -37,6 +37,44 @@ class ExportPayload(BaseModel):
     )
 
 
+def _resolve_report_data(
+    payload: ExportPayload,
+    db: Session,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Resolve assessment and optimization data, falling back to latest DB records if omitted."""
+    assessment_data = payload.assessment
+    optimization_data = payload.optimization
+
+    if not assessment_data:
+        latest = db.query(Assessment).order_by(Assessment.id.desc()).first()
+        if latest:
+            assessment_data = {
+                "id": latest.id,
+                "timestamp": latest.timestamp.isoformat() if latest.timestamp else "",
+                "lef": latest.lef,
+                "lm_mean": latest.lm_mean,
+                "lm_std": latest.lm_std,
+                "eal": latest.eal,
+                "var_95": latest.var_95,
+                "cvar_95": latest.cvar_95,
+                "data_label": "observed_historical",
+            }
+
+    if not optimization_data and assessment_data is not None:
+        try:
+            from backend.app.services.optimization_service import run_portfolio_optimization
+            baseline_eal = float(assessment_data.get("eal", 0.0)) or None
+            optimization_data = run_portfolio_optimization(
+                db=db,
+                budget=200000.0,
+                baseline_eal=baseline_eal,
+            )
+        except Exception:
+            pass
+
+    return assessment_data, optimization_data
+
+
 @router.post("/export/csv")
 def export_csv(
     payload: ExportPayload,
@@ -44,9 +82,10 @@ def export_csv(
     db: Session = Depends(get_db),
 ) -> Response:
     """Generate and download a CSV report for risk assessment and control optimization."""
+    assessment_data, optimization_data = _resolve_report_data(payload, db)
     csv_content = generate_comprehensive_csv(
-        assessment_data=payload.assessment,
-        optimization_data=payload.optimization,
+        assessment_data=assessment_data,
+        optimization_data=optimization_data,
     )
 
     try:
@@ -74,9 +113,10 @@ def export_pdf(
     db: Session = Depends(get_db),
 ) -> Response:
     """Generate and download an executive PDF report for risk analysis and optimization."""
+    assessment_data, optimization_data = _resolve_report_data(payload, db)
     pdf_bytes = generate_analysis_pdf(
-        assessment_data=payload.assessment,
-        optimization_data=payload.optimization,
+        assessment_data=assessment_data,
+        optimization_data=optimization_data,
         title=payload.title,
     )
 

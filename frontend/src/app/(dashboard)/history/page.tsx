@@ -36,7 +36,7 @@ export default function HistoryPage() {
     setError(null);
     try {
       const data = await getAssessmentsHistory();
-      setAssessments(data || []);
+      setAssessments(Array.isArray(data) ? data : []);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load assessment history";
       setError(msg);
@@ -49,22 +49,23 @@ export default function HistoryPage() {
     fetchHistory();
   }, [fetchHistory]);
 
-  const latestAssessment = assessments[assessments.length - 1];
+  const safeAssessments = useMemo(() => (Array.isArray(assessments) ? assessments : []), [assessments]);
+  const latestAssessment = safeAssessments.length > 0 ? safeAssessments[safeAssessments.length - 1] : undefined;
 
   const maxEal = useMemo(() => {
-    if (assessments.length === 0) return 0;
-    return Math.max(...assessments.map((a) => a.eal));
-  }, [assessments]);
+    if (safeAssessments.length === 0) return 0;
+    return Math.max(...safeAssessments.map((a) => a.eal));
+  }, [safeAssessments]);
 
   const chartData = useMemo(() => {
-    return assessments.map((a) => ({
+    return safeAssessments.map((a) => ({
       name: `#${a.id}`,
       date: formatShortDate(a.timestamp),
       EAL: a.eal,
       "VaR-95": a.var_95,
       "CVaR-95": a.cvar_95,
     }));
-  }, [assessments]);
+  }, [safeAssessments]);
 
   const columns: Column<AssessmentRecordItem>[] = [
     {
@@ -176,7 +177,7 @@ export default function HistoryPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <MetricCard
               title="Assessments Persisted"
-              value={String(assessments.length)}
+              value={String(safeAssessments.length)}
               subtitle="Total logged simulations"
               dataLabel="simulated"
             />
@@ -225,7 +226,7 @@ export default function HistoryPage() {
           )}
 
           {/* History Data Table */}
-          {assessments.length === 0 ? (
+          {safeAssessments.length === 0 ? (
             <StateView
               state="empty"
               title="No assessments recorded"
@@ -233,7 +234,7 @@ export default function HistoryPage() {
             />
           ) : (
             <DataTable
-              data={[...assessments].reverse()}
+              data={[...safeAssessments].reverse()}
               columns={columns}
               keyExtractor={(row) => row.id}
               pageSize={10}

@@ -1,11 +1,14 @@
 """Database engine and session — SQLite + SQLAlchemy with PostgreSQL compatibility."""
 
 import os
+from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./cyber_risk.db")
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+_DEFAULT_DB = (_PROJECT_ROOT / "cyber_risk.db").as_posix()
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{_DEFAULT_DB}")
 
 # Normalize legacy postgres:// URI scheme to postgresql:// for SQLAlchemy 1.4+ / 2.0+
 if DATABASE_URL.startswith("postgres://"):

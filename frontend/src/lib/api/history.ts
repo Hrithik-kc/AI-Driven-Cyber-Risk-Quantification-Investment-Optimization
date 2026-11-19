@@ -25,7 +25,7 @@ export interface ExceedanceResponse {
 }
 
 export async function getAssessmentsHistory(): Promise<AssessmentRecordItem[]> {
-  return apiClient<AssessmentRecordItem[]>("api/dashboard", { method: "GET" });
+  return apiClient<AssessmentRecordItem[]>("api/assess/history", { method: "GET" });
 }
 
 export async function runNewAssessment(payload: {

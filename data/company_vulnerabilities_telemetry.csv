@@ -1,0 +1,11 @@
+cve_id,asset_id,cvss_score,known_exploited,status,source,source_date
+CVE-2024-21413,AST-PAYMENT-01,9.8,true,open,CrowdStrike-Falcon,2026-11-05T10:30:00Z
+CVE-2023-38606,AST-CORE-DB-01,7.5,false,open,Tenable-Nessus,2026-11-05T10:30:00Z
+CVE-2024-3400,AST-API-GW-01,10.0,true,open,CrowdStrike-Falcon,2026-11-05T10:30:00Z
+CVE-2024-21338,AST-AUTH-SRV-01,7.8,false,in_progress,Qualys-Guard,2026-11-05T10:30:00Z
+CVE-2023-4863,AST-CUST-APP-01,8.8,true,open,Tenable-Nessus,2026-11-05T10:30:00Z
+CVE-2023-22515,AST-S3-DATA-01,9.8,true,open,Tenable-Nessus,2026-11-05T10:30:00Z
+CVE-2024-20674,AST-ANALYTICS-01,6.5,false,mitigated,Qualys-Guard,2026-11-05T10:30:00Z
+CVE-2022-30190,AST-ADMIN-WS-01,7.8,false,open,Tenable-Nessus,2026-11-05T10:30:00Z
+CVE-2021-44228,AST-BACKUP-SRV-01,10.0,true,in_progress,CrowdStrike-Falcon,2026-11-05T10:30:00Z
+CVE-2023-3519,AST-HR-PORTAL-01,9.8,true,open,Qualys-Guard,2026-11-05T10:30:00Z

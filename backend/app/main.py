@@ -801,6 +801,9 @@ def sources_refresh_alias(source_type: str, db: Session = Depends(get_db)):
     return refresh_sources_by_type_endpoint(source_type=source_type, db=db)
 
 
+@app.get("/api/assess/history", response_model=list[AssessmentOut])
+@app.get("/api/assessments", response_model=list[AssessmentOut])
+@app.get("/api/dashboard/history", response_model=list[AssessmentOut])
 @app.get("/api/dashboard", response_model=list[AssessmentOut])
 def get_dashboard(db: Session = Depends(get_db)):
     """Return all historical assessments for charting."""

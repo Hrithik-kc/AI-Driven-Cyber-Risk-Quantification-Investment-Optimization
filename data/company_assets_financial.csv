@@ -1,0 +1,11 @@
+asset_id,asset_type,criticality,asset_value_inr,internet_exposed,owner,service_id,source,source_date
+AST-PAYMENT-01,server,Critical,8500000,true,FinOps,SRV-PAYMENT,ServiceNow-CMDB,2026-11-01T09:00:00Z
+AST-CORE-DB-01,database,Critical,15000000,false,DataTeam,SRV-CORE-DB,ServiceNow-CMDB,2026-11-01T09:00:00Z
+AST-API-GW-01,network_device,Critical,5500000,true,CloudInfra,SRV-PORTAL,AWS-Inventory,2026-11-01T09:00:00Z
+AST-AUTH-SRV-01,server,Critical,6500000,false,IAMTeam,SRV-AUTH,ServiceNow-CMDB,2026-11-01T09:00:00Z
+AST-CUST-APP-01,application,High,4200000,true,WebEngineering,SRV-PORTAL,AWS-Inventory,2026-11-01T09:00:00Z
+AST-S3-DATA-01,cloud_resource,High,3800000,false,CloudInfra,SRV-STORAGE,AWS-Inventory,2026-11-01T09:00:00Z
+AST-ANALYTICS-01,database,Medium,2500000,false,DataTeam,SRV-ANALYTICS,ServiceNow-CMDB,2026-11-01T09:00:00Z
+AST-ADMIN-WS-01,workstation,Low,200000,false,ITSupport,SRV-INTERNAL,Tenable-Agent,2026-11-01T09:00:00Z
+AST-HR-PORTAL-01,application,Medium,1800000,false,HRTeam,SRV-INTERNAL,ServiceNow-CMDB,2026-11-01T09:00:00Z
+AST-BACKUP-SRV-01,server,High,4800000,false,SecOps,SRV-STORAGE,ServiceNow-CMDB,2026-11-01T09:00:00Z
