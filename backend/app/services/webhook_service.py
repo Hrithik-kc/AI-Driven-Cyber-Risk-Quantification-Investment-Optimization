@@ -60,8 +60,28 @@ BLOCKED_IP_NETWORKS = [
 ]
 
 
+_NAT64_WKP = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _extract_nat64_ipv4(ip_obj: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
+    """If *ip_obj* is inside the NAT64 well-known prefix (64:ff9b::/96),
+    extract and return the embedded IPv4 address.  Otherwise return None."""
+    if ip_obj in _NAT64_WKP:
+        v4_int = int(ip_obj) & 0xFFFFFFFF
+        return ipaddress.IPv4Address(v4_int)
+    return None
+
+
 def _is_ip_address_blocked(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """Check if an IP address belongs to loopback, private, link-local, or cloud metadata ranges."""
+    # NAT64 well-known prefix (64:ff9b::/96) wraps a public IPv4 inside an
+    # IPv6 address.  Python ipaddress may classify the outer IPv6 as reserved,
+    # but the embedded IPv4 is a regular public address.  Evaluate that instead.
+    if isinstance(ip_obj, ipaddress.IPv6Address):
+        nat64_v4 = _extract_nat64_ipv4(ip_obj)
+        if nat64_v4 is not None:
+            return _is_ip_address_blocked(nat64_v4)
+
     if (
         ip_obj.is_loopback
         or ip_obj.is_private

@@ -101,7 +101,13 @@ def run_monte_carlo(
 # Module D: Budget-Constrained Control Optimization (Residual EAL Minimization)
 # ---------------------------------------------------------------------------
 
-from backend.app.engine.optimizer.solve import optimize_control_portfolio
+try:
+    from backend.app.engine.optimizer.solve import optimize_control_portfolio
+except ModuleNotFoundError:
+    try:
+        from app.engine.optimizer.solve import optimize_control_portfolio
+    except ModuleNotFoundError:
+        from optimizer.solve import optimize_control_portfolio
 
 
 def optimize_investments(
