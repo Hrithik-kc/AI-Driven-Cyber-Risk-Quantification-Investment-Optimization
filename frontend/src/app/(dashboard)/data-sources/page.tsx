@@ -5,8 +5,16 @@ import {
   UploadCloud,
   AlertCircle,
   RefreshCw,
+  Trash2,
+  Download,
+  Sparkles,
+  AlertTriangle,
+  CheckCircle2,
+  X,
+  Database,
+  FileText,
 } from "lucide-react";
-import { uploadDataset, listDatasets } from "@/lib/api/data";
+import { uploadDataset, listDatasets, resetPlatformData } from "@/lib/api/data";
 import { getSourcesStatus } from "@/lib/api/sources";
 import {
   DatasetAuditRecord,
@@ -20,6 +28,44 @@ import { DataTable, Column } from "@/components/tables/DataTable";
 import { formatDate } from "@/lib/format";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const TEMPLATES: Record<DatasetType, { filename: string; label: string; content: string }> = {
+  assets: {
+    filename: "assets_template.csv",
+    label: "Enterprise Assets",
+    content: "asset_id,asset_type,criticality,asset_value_inr,internet_exposed,owner,service_id,source,source_date\nAST-SRV-101,server,Critical,8500000,true,SecOps,SRV-PAYMENT,CMDB,2026-11-20T10:00:00Z\nAST-DB-102,database,Critical,15000000,false,DBATeam,SRV-CORE-DB,CMDB,2026-11-20T10:00:00Z\nAST-API-103,cloud_resource,High,4500000,true,CloudInfra,SRV-PORTAL,AWS,2026-11-20T10:00:00Z",
+  },
+  vulnerabilities: {
+    filename: "vulnerabilities_template.csv",
+    label: "Vulnerability Telemetry",
+    content: "cve_id,asset_id,cvss_score,known_exploited,status,source,source_date\nCVE-2024-3400,AST-SRV-101,10.0,true,open,Qualys,2026-11-20T10:00:00Z\nCVE-2023-38606,AST-DB-102,7.5,false,open,Qualys,2026-11-20T10:00:00Z\nCVE-2024-21413,AST-API-103,9.8,true,open,CrowdStrike,2026-11-20T10:00:00Z",
+  },
+  incident_assumptions: {
+    filename: "incident_assumptions_template.csv",
+    label: "Incident Assumptions",
+    content: "scenario_id,frequency,loss_magnitude,description\nSCN-RANSOMWARE-01,0.15,5000000,Ransomware double extortion outage\nSCN-SUPPLY-CHAIN-02,0.08,8000000,Third-party provider compromise\nSCN-CLOUD-EXPLOIT-03,0.12,3500000,Cloud misconfiguration exfiltration",
+  },
+  business_services: {
+    filename: "business_services_template.csv",
+    label: "Business Services",
+    content: "service_id,service_name,criticality,tier,business_unit,rto_hours,rpo_hours\nSRV-PAYMENT,Payment Processing,Critical,Tier 1,FinOps,2.0,1.0\nSRV-PORTAL,Customer Portal,High,Tier 2,DigitalBanking,4.0,2.0",
+  },
+  downtime_assumptions: {
+    filename: "downtime_assumptions_template.csv",
+    label: "Downtime Assumptions",
+    content: "service_id,hourly_downtime_cost,max_tolerable_downtime_hours,direct_incident_cost\nSRV-PAYMENT,50000.0,4.0,200000.0\nSRV-PORTAL,25000.0,8.0,100000.0",
+  },
+  framework_mappings: {
+    filename: "framework_mappings_template.csv",
+    label: "Governance NIST Mappings",
+    content: "framework_control_or_outcome,function_id,category_id,subcategory_id,control_id,evidence_ref,mapping_rationale,review_status,implementation_status,source\nPR.AC-1,PR,PR.AC,PR.AC-01,CTL-01,EV-MFA-01,MFA enforced on all accounts,mapped,implemented,Audit-2026\nDE.CM-1,DE,DE.CM,DE.CM-01,CTL-02,EV-EDR-01,Continuous EDR monitoring,mapped,implemented,Audit-2026",
+  },
+  controls: {
+    filename: "controls_template.csv",
+    label: "Defensive Controls",
+    content: "control_id,control_name,description,cost_inr,effectiveness_assumption,target_metric\nCTL-01,MFA Enforcement,FIDO2 hardware tokens and TOTP,150000.0,0.35,frequency\nCTL-02,Endpoint Detection & Response,Real-time sensor agent,300000.0,0.45,frequency\nCTL-03,Immutable Cloud Backups,Air-gapped WORM storage,500000.0,0.50,severity",
+  },
+};
 
 export default function DataSourcesPage() {
   // Form State
@@ -37,6 +83,16 @@ export default function DataSourcesPage() {
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Reset Platform State (Option B)
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetMode, setResetMode] = useState<"calculations" | "factory" | "sample">("calculations");
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetMessage, setResetMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+    details?: Record<string, number>;
+  } | null>(null);
 
   // Datasets History State
   const [datasets, setDatasets] = useState<DatasetAuditRecord[]>([]);
@@ -104,19 +160,106 @@ export default function DataSourcesPage() {
     setDatasetType(newType);
     if (newType === "assets") {
       setSourceType("asset_inventory");
-      if (sourceName === "Tenable Scanner" || sourceName === "Risk Scenario Model") {
-        setSourceName("Enterprise Inventory");
-      }
+      setSourceName("Enterprise Inventory");
     } else if (newType === "vulnerabilities") {
       setSourceType("vulnerability_scanner");
-      if (sourceName === "Enterprise Inventory" || sourceName === "Risk Scenario Model") {
-        setSourceName("Tenable Scanner");
-      }
+      setSourceName("Tenable Scanner Feed");
     } else if (newType === "incident_assumptions") {
       setSourceType("loss_model");
-      if (sourceName === "Enterprise Inventory" || sourceName === "Tenable Scanner") {
-        setSourceName("Risk Scenario Model");
+      setSourceName("Risk Scenario Model");
+    } else if (newType === "business_services") {
+      setSourceType("cmdb_services");
+      setSourceName("Service Catalog");
+    } else if (newType === "downtime_assumptions") {
+      setSourceType("bia_model");
+      setSourceName("Business Impact Analysis");
+    } else if (newType === "framework_mappings") {
+      setSourceType("governance_matrix");
+      setSourceName("NIST CSF Mappings");
+    } else if (newType === "controls") {
+      setSourceType("security_controls");
+      setSourceName("Controls Catalog");
+    }
+  };
+
+  // Download Sample Template CSV for the selected dataset type
+  const handleDownloadTemplate = () => {
+    const tpl = TEMPLATES[datasetType];
+    const blob = new Blob([tpl.content], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", tpl.filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Execute Platform Reset
+  const handleExecuteReset = async () => {
+    setIsResetting(true);
+    setResetMessage(null);
+    try {
+      const res = await resetPlatformData({
+        scope: resetMode === "calculations" ? "calculations" : "factory",
+        preserve_inventory: resetMode === "calculations",
+        preserve_controls: resetMode !== "sample",
+        reseed_sample_data: resetMode === "sample",
+      });
+      setResetMessage({
+        type: "success",
+        text: res.message,
+        details: res.cleared_tables,
+      });
+      setShowResetModal(false);
+      // Clear current file input and previous results
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
       }
+      setUploadResult(null);
+      // Reload audit history and feeds
+      await reloadData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to reset platform data";
+      setResetMessage({
+        type: "error",
+        text: msg,
+      });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  // Quick 1-Click Reload Sample Datasets
+  const handleQuickLoadSample = async () => {
+    setIsResetting(true);
+    setResetMessage(null);
+    try {
+      const res = await resetPlatformData({
+        preserve_controls: false,
+        reseed_sample_data: true,
+      });
+      setResetMessage({
+        type: "success",
+        text: "Clean platform reset completed and standard sample datasets reloaded (assets, vulnerabilities, controls, assumptions).",
+        details: res.cleared_tables,
+      });
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      setUploadResult(null);
+      await reloadData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to reload sample datasets";
+      setResetMessage({
+        type: "error",
+        text: msg,
+      });
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -332,16 +475,230 @@ export default function DataSourcesPage() {
           </p>
         </div>
 
-        <button
-          onClick={reloadData}
-          disabled={sourcesLoading || datasetsLoading}
-          className="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-sm bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-sm transition-colors"
-          title="Refresh feeds and audit log"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${sourcesLoading || datasetsLoading ? "animate-spin" : ""}`} />
-          <span>$ sync telemetry</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <button
+            onClick={reloadData}
+            disabled={sourcesLoading || datasetsLoading}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-sm transition-colors"
+            title="Refresh feeds and audit log"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${sourcesLoading || datasetsLoading ? "animate-spin" : ""}`} />
+            <span>$ sync telemetry</span>
+          </button>
+
+          <button
+            onClick={handleQuickLoadSample}
+            disabled={isResetting}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm bg-primary/10 border border-primary/40 text-primary hover:bg-primary/20 hover:border-primary font-label text-label-sm transition-colors"
+            title="Reset & reload standard reference sample datasets"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span>$ reload sample bundle</span>
+          </button>
+
+          <button
+            onClick={() => setShowResetModal(true)}
+            disabled={isResetting}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm bg-error/10 border border-error/50 text-error hover:bg-error/20 hover:border-error font-label text-label-sm transition-colors font-bold"
+            title="Reset platform data to upload new datasets"
+          >
+            <Trash2 className="h-3.5 w-3.5 text-error" />
+            <span>$ reset platform data</span>
+          </button>
+        </div>
       </div>
+
+      {/* Reset Confirmation Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-gutter-md">
+          <div className="bg-surface-container-low border-2 border-error rounded-sm max-w-xl w-full p-gutter-lg flex flex-col gap-gutter-md font-label shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-outline pb-gutter-sm">
+              <div className="flex items-center gap-gutter-xs text-error font-bold text-label-lg">
+                <AlertTriangle className="h-5 w-5 text-error" />
+                <span>[CAUTION] PLATFORM DATA RESET & PURGE</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                className="text-on-surface-variant hover:text-on-surface p-1 rounded-xs"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="font-body text-body-sm text-on-surface-variant space-y-2">
+              <p>
+                This operation will purge operational risk records so you can upload fresh custom datasets:
+              </p>
+              <ul className="list-disc list-inside space-y-1 font-label text-label-sm text-error/90 pl-2">
+                <li>Enterprise Assets & Criticality Valuations</li>
+                <li>Discovered Vulnerabilities & CVE Bindings</li>
+                <li>Monte Carlo Simulation History & Assessment Runs</li>
+                <li>Ingested CSV Dataset Audit Logs & File Hashes</li>
+                <li>Downtime Assumptions & Business Services</li>
+              </ul>
+              <p className="font-label text-label-xs text-primary pt-1">
+                ✓ System tenants, users, and authentication credentials remain 100% active and preserved.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-gutter-sm border border-outline rounded-xs p-gutter-sm bg-surface-dim">
+              <span className="font-label text-label-sm font-bold text-on-surface">Select Reset Action (Option B):</span>
+              
+              {/* Option 1: Clear Calculations Only */}
+              <label className={`flex items-start gap-gutter-sm cursor-pointer p-gutter-sm rounded-xs border transition-colors ${
+                resetMode === "calculations"
+                  ? "bg-warning-container/20 border-warning text-on-warning-container"
+                  : "bg-surface-container-low border-outline-variant hover:bg-surface-container"
+              }`}>
+                <input
+                  type="radio"
+                  name="reset_mode"
+                  checked={resetMode === "calculations"}
+                  onChange={() => setResetMode("calculations")}
+                  className="mt-1 text-warning focus:ring-0"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-label text-label-sm font-bold text-warning block">
+                      Clear Calculations Only (Soft Reset)
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-warning/20 text-warning border border-warning/40">
+                      PRESERVES CSV INVENTORY
+                    </span>
+                  </div>
+                  <span className="font-body text-body-xs text-on-surface-variant block mt-0.5">
+                    Resets Baseline EAL, VaR-95%, CVaR-95%, Scenarios, and Optimizer to ₹0. 
+                    <strong> Your uploaded asset inventory and vulnerability records remain 100% intact</strong> in the database so you don&apos;t have to re-upload them.
+                  </span>
+                </div>
+              </label>
+
+              {/* Option 2: Full Factory Wipe */}
+              <label className={`flex items-start gap-gutter-sm cursor-pointer p-gutter-sm rounded-xs border transition-colors ${
+                resetMode === "factory"
+                  ? "bg-error-container/20 border-error text-on-error-container"
+                  : "bg-surface-container-low border-outline-variant hover:bg-surface-container"
+              }`}>
+                <input
+                  type="radio"
+                  name="reset_mode"
+                  checked={resetMode === "factory"}
+                  onChange={() => setResetMode("factory")}
+                  className="mt-1 text-error focus:ring-0"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-label text-label-sm font-bold text-error block">
+                      Full Factory Wipe (Hard Reset / Clean Slate)
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-error/20 text-error border border-error/40">
+                      PURGES ALL TO 0 ROWS
+                    </span>
+                  </div>
+                  <span className="font-body text-body-xs text-on-surface-variant block mt-0.5">
+                    Completely purges all assets, vulnerabilities, datasets, and calculations back to 0 rows. Perfect when preparing to ingest a completely different enterprise dataset.
+                  </span>
+                </div>
+              </label>
+
+              {/* Option 3: Reset & Reload Standard Sample Datasets */}
+              <label className={`flex items-start gap-gutter-sm cursor-pointer p-gutter-sm rounded-xs border transition-colors ${
+                resetMode === "sample"
+                  ? "bg-secondary-container/20 border-secondary text-on-secondary-container"
+                  : "bg-surface-container-low border-outline-variant hover:bg-surface-container"
+              }`}>
+                <input
+                  type="radio"
+                  name="reset_mode"
+                  checked={resetMode === "sample"}
+                  onChange={() => setResetMode("sample")}
+                  className="mt-1 text-secondary focus:ring-0"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-label text-label-sm font-bold text-secondary block">
+                      Reset &amp; Reload Standard Reference Sample Datasets
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-secondary/20 text-secondary border border-secondary/40">
+                      LOADS SAMPLES
+                    </span>
+                  </div>
+                  <span className="font-body text-body-xs text-on-surface-variant block mt-0.5">
+                    Wipes existing custom records and re-seeds standard sample assets, vulnerabilities, controls, and loss assumptions.
+                  </span>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-outline">
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                disabled={isResetting}
+                className="px-gutter-md py-gutter-xs rounded-xs bg-surface-container border border-outline text-on-surface font-label text-label-sm hover:border-primary transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExecuteReset}
+                disabled={isResetting}
+                className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xs bg-error text-on-error font-label text-label-sm font-bold border border-error hover:bg-error/90 transition-colors"
+              >
+                {isResetting ? (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>$ executing purge...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>$ confirm & reset</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Result Notification Banner */}
+      {resetMessage && (
+        <div
+          className={`p-gutter-md rounded-xs border font-label text-label-sm flex items-start justify-between gap-gutter-md ${
+            resetMessage.type === "success"
+              ? "bg-primary-container/20 border-primary text-on-primary-container"
+              : "bg-error-container/20 border-error text-on-error-container"
+          }`}
+        >
+          <div className="flex items-start gap-gutter-sm">
+            {resetMessage.type === "success" ? (
+              <CheckCircle2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="h-5 w-5 text-error shrink-0 mt-0.5" />
+            )}
+            <div>
+              <div className="font-bold">
+                {resetMessage.type === "success" ? "[SYSTEM RESET COMPLETE]" : "[RESET FAILED]"}
+              </div>
+              <div>{resetMessage.text}</div>
+              {resetMessage.details && (
+                <div className="text-on-surface-variant text-[11px] mt-1 font-mono">
+                  Purged records: {Object.entries(resetMessage.details).filter(([, v]) => v > 0).map(([k, v]) => `${k}: ${v}`).join(", ") || "all tables clean (0 rows)"}
+                </div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setResetMessage(null)}
+            className="text-on-surface-variant hover:text-on-surface p-1 rounded-xs"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Integration Sources Health Cards */}
       {sourcesError && (
@@ -430,9 +787,22 @@ export default function DataSourcesPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
         {/* Ingest Dataset Card */}
         <section className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
-          <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
-            <h2 className="font-headline text-headline-md text-on-surface">Ingest Dataset</h2>
-            <span className="font-label text-label-sm text-on-surface-variant">CSV Format · Max 10 MB</span>
+          <div className="flex flex-wrap items-center justify-between gap-gutter-xs border-b border-outline-variant pb-gutter-sm">
+            <div>
+              <h2 className="font-headline text-headline-md text-on-surface">Ingest Dataset</h2>
+              <span className="font-label text-label-xs text-on-surface-variant block">
+                Upload custom CSV or download schema-aligned templates
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-xs bg-surface-container border border-outline text-primary hover:border-primary text-label-xs font-label transition-colors"
+              title={`Download ${TEMPLATES[datasetType].filename}`}
+            >
+              <Download className="h-3 w-3" />
+              <span>$ get {datasetType}.csv template</span>
+            </button>
           </div>
 
           <form onSubmit={handleUploadSubmit} className="flex flex-col gap-gutter-md" noValidate>
@@ -480,18 +850,32 @@ export default function DataSourcesPage() {
             {/* Inputs Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md font-label text-label-sm">
               {/* Dataset Type */}
-              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
-                <span>Dataset Type *</span>
+              <div className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <div className="flex items-center justify-between">
+                  <span>Dataset Type *</span>
+                  <button
+                    type="button"
+                    onClick={handleDownloadTemplate}
+                    className="inline-flex items-center gap-0.5 text-[10px] text-primary hover:underline font-mono"
+                  >
+                    <Download className="h-2.5 w-2.5" />
+                    <span>template</span>
+                  </button>
+                </div>
                 <select
                   value={datasetType}
                   onChange={(e) => handleDatasetTypeChange(e.target.value as DatasetType)}
-                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary font-label text-label-sm"
                 >
                   <option value="assets">Assets (assets.csv)</option>
                   <option value="vulnerabilities">Vulnerabilities (vulnerabilities.csv)</option>
-                  <option value="incident_assumptions">Assumptions (incident_assumptions.csv)</option>
+                  <option value="incident_assumptions">Incident Assumptions (incident_assumptions.csv)</option>
+                  <option value="business_services">Business Services (business_services.csv)</option>
+                  <option value="downtime_assumptions">Downtime Assumptions (downtime_assumptions.csv)</option>
+                  <option value="framework_mappings">Governance NIST Mappings (framework_mappings.csv)</option>
+                  <option value="controls">Defensive Controls (controls.csv)</option>
                 </select>
-              </label>
+              </div>
 
               {/* Source Name */}
               <label className="flex flex-col gap-gutter-xs text-on-surface-variant">

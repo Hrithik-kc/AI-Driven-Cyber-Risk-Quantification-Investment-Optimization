@@ -434,6 +434,16 @@ export default function OverviewPage() {
             <span>$ run assessment</span>
           </Link>
 
+          {/* Reset / New Datasets button */}
+          <Link
+            href="/data-sources"
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-md whitespace-nowrap shrink-0 transition-colors"
+            title="Reset platform data or upload new datasets"
+          >
+            <Database className="h-4 w-4 text-primary" />
+            <span>$ datasets & reset</span>
+          </Link>
+
           {/* Refresh button */}
           <button
             onClick={handleRefresh}

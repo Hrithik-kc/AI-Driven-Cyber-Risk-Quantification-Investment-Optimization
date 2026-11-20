@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from backend.app.api.deps import get_current_tenant
 from backend.app.database import get_db
 from backend.app.models import Dataset
-from backend.app.services.ingestion_service import process_csv_upload
+from backend.app.services.ingestion_service import process_csv_upload, reset_platform_data
 
 router = APIRouter(tags=["Data Ingestion & Provenance"])
 
@@ -30,6 +30,22 @@ class DatasetTypeEnum(str, Enum):
     assets = "assets"
     vulnerabilities = "vulnerabilities"
     incident_assumptions = "incident_assumptions"
+    business_services = "business_services"
+    downtime_assumptions = "downtime_assumptions"
+    framework_mappings = "framework_mappings"
+    controls = "controls"
+
+
+class ResetScopeEnum(str, Enum):
+    calculations = "calculations"  # Soft reset: wipe risk models, assessments, and scenarios to ₹0. Preserves assets & vulns.
+    factory = "factory"            # Hard reset: wipe all operational inventory, datasets, and calculations to 0 rows.
+
+
+class ResetRequest(BaseModel):
+    scope: ResetScopeEnum = ResetScopeEnum.calculations
+    preserve_controls: bool = True
+    preserve_inventory: bool = True
+    reseed_sample_data: bool = False
 
 
 class DatasetAuditOut(BaseModel):
@@ -100,6 +116,29 @@ async def upload_csv_dataset(
         except Exception:
             pass
 
+    return result
+
+
+@router.post("/api/data/reset")
+@router.post("/data/reset")
+def reset_all_data(
+    payload: ResetRequest = ResetRequest(),
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Wipe operational and calculated datasets to 0 rows, ready for custom upload.
+
+    Preserves all tenants, users, and credentials.
+    Optionally re-seeds sample datasets if requested.
+    """
+    result = reset_platform_data(
+        db=db,
+        scope=payload.scope.value,
+        preserve_controls=payload.preserve_controls,
+        preserve_inventory=payload.preserve_inventory,
+        reseed_sample_data=payload.reseed_sample_data,
+        tenant_id=tenant_id,
+    )
     return result
 
 

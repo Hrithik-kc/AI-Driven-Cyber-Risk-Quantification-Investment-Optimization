@@ -6,6 +6,7 @@ import {
   Calculator,
   RefreshCw,
   Info,
+  Trash2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -22,6 +23,7 @@ import {
 } from "recharts";
 import { getExecutiveDashboard } from "@/lib/api/dashboard";
 import { runNewAssessment, getExceedanceCurve, ExceedancePoint } from "@/lib/api/history";
+import { resetPlatformData } from "@/lib/api/data";
 import { ExecutiveDashboardResponse } from "@/lib/types/api";
 import { StateView } from "@/components/status/StateView";
 import { formatINR } from "@/lib/format";
@@ -30,6 +32,7 @@ export default function RiskAnalysisPage() {
   const [data, setData] = useState<ExecutiveDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
 
   // Simulation form parameters
   const [iterations, setIterations] = useState<number>(10000);
@@ -139,6 +142,26 @@ export default function RiskAnalysisPage() {
     }
   };
 
+  const handleResetToZero = async () => {
+    if (!window.confirm("Are you sure you want to reset all calculations to zero? This will purge all previous Monte Carlo runs and risk metrics, while preserving your uploaded asset and vulnerability inventory.")) {
+      return;
+    }
+    setIsResetting(true);
+    setSimSuccessMsg(null);
+    try {
+      await resetPlatformData({ scope: "calculations", preserve_inventory: true, preserve_controls: true });
+      setData(null);
+      setCurveData([]);
+      setSimSuccessMsg("[RESET SUCCESS] All risk metrics and previous Monte Carlo calculations have been reset to ₹0. Uploaded asset and vulnerability records remain preserved.");
+      await handleRefresh();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to reset risk metrics to zero";
+      setError(msg);
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   const serviceChartData = useMemo(() => {
     if (!data?.risk_by_service) return [];
     return data.risk_by_service.map((s) => ({
@@ -157,10 +180,11 @@ export default function RiskAnalysisPage() {
     }));
   }, [data]);
 
-  const ealValue = data?.metrics.baseline_eal.value || 0;
-  const varValue = data?.metrics.var_95?.baseline || 0;
-  const cvarValue = data?.metrics.cvar_95?.baseline || 0;
-  const assessmentId = data?.assessment_id ?? "N/A";
+  const hasAssessment = Boolean(data?.has_data && data?.assessment_id);
+  const ealValue = hasAssessment ? (data?.metrics.baseline_eal.value || 0) : 0;
+  const varValue = hasAssessment ? (data?.metrics.var_95?.baseline || 0) : 0;
+  const cvarValue = hasAssessment ? (data?.metrics.cvar_95?.baseline || 0) : 0;
+  const assessmentId = hasAssessment ? data?.assessment_id : "N/A";
 
   return (
     <div className="flex flex-col gap-gutter-xl min-w-0">
@@ -173,15 +197,28 @@ export default function RiskAnalysisPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleRefresh}
-          disabled={loading}
-          className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-sm transition-colors"
-          title="Refresh assessment metrics"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>$ sync metrics</span>
-        </button>
+        <div className="flex items-center gap-gutter-sm">
+          <button
+            onClick={handleRefresh}
+            disabled={loading || isResetting}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-sm transition-colors"
+            title="Refresh assessment metrics"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>$ sync metrics</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetToZero}
+            disabled={loading || isResetting}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm bg-error/10 border border-error/50 text-error hover:bg-error/20 hover:border-error font-label text-label-sm font-bold transition-colors"
+            title="Reset all risk calculations and previous runs to zero"
+          >
+            <Trash2 className="h-3.5 w-3.5 text-error" />
+            <span>{isResetting ? "$ resetting..." : "$ reset calculations to zero"}</span>
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -211,7 +248,7 @@ export default function RiskAnalysisPage() {
               </div>
             )}
 
-            <form onSubmit={handleRunAssessment} className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-gutter-md items-end font-label text-label-sm">
+            <form onSubmit={handleRunAssessment} noValidate className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-gutter-md items-end font-label text-label-sm">
               {/* Iterations */}
               <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
                 <span>--iterations</span>
@@ -269,11 +306,11 @@ export default function RiskAnalysisPage() {
                 <span>--lef (Freq)</span>
                 <input
                   type="number"
-                  step="0.01"
-                  min="0.01"
+                  step="any"
+                  min="0.001"
                   max="1.0"
                   value={simLef}
-                  onChange={(e) => setSimLef(parseFloat(e.target.value) || 0.35)}
+                  onChange={(e) => setSimLef(parseFloat(e.target.value) || 0)}
                   className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
                 />
               </label>
@@ -283,10 +320,10 @@ export default function RiskAnalysisPage() {
                 <span>--lm_mean (INR)</span>
                 <input
                   type="number"
-                  step="100000"
-                  min="10000"
+                  step="any"
+                  min="1"
                   value={simLmMean}
-                  onChange={(e) => setSimLmMean(parseFloat(e.target.value) || 2500000)}
+                  onChange={(e) => setSimLmMean(parseFloat(e.target.value) || 0)}
                   className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
                 />
               </label>
@@ -296,11 +333,11 @@ export default function RiskAnalysisPage() {
                 <span>--sigma (Dispersion)</span>
                 <input
                   type="number"
-                  step="0.1"
-                  min="0.1"
+                  step="any"
+                  min="0.01"
                   max="5.0"
                   value={simLmStd}
-                  onChange={(e) => setSimLmStd(parseFloat(e.target.value) || 1.2)}
+                  onChange={(e) => setSimLmStd(parseFloat(e.target.value) || 0)}
                   className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
                 />
               </label>

@@ -102,9 +102,30 @@ def execute_stress_tests(
                     resolved_lm_mean = float(latest.lm_mean) if lm_mean is None else float(lm_mean)
                     resolved_lm_std = float(latest.lm_std) if lm_std is None else (1.0 if lm_std is None else float(lm_std))
                 else:
-                    raise ValueError(
-                        "No assessment found in database and no baseline parameters (lef, lm_mean) supplied."
-                    )
+                    return {
+                        "baseline_metrics": {
+                            "eal": 0.0,
+                            "var_95": 0.0,
+                            "cvar_95": 0.0,
+                            "effective_lef": 0.0,
+                            "effective_lm_mean": 0.0,
+                            "nominal_lef": 0.0,
+                            "nominal_lm_mean": 0.0,
+                            "iterations": iterations,
+                            "seed": seed,
+                        },
+                        "scenarios": [],
+                        "summary": {
+                            "baseline_eal": 0.0,
+                            "worst_case_scenario": None,
+                            "max_eal_increase": 0.0,
+                            "max_cvar_increase": 0.0,
+                            "total_scenarios_evaluated": 0,
+                        },
+                        "warnings": [
+                            "No baseline assessment found in database. Run Monte Carlo simulation in Risk Analysis first to establish baseline financial exposure."
+                        ],
+                    }
             else:
                 raise ValueError("Both 'lef' and 'lm_mean' must be supplied when no assessment_id is provided.")
         else:
