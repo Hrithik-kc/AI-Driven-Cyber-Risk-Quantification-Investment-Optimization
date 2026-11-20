@@ -1,0 +1,616 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview — CyberRisk Terminal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#22C55E',
+        'on-primary': '#04180B',
+        'primary-container': '#0B2E1A',
+        'on-primary-container': '#86EFAC',
+        'secondary': '#22D3EE',
+        'on-secondary': '#041B20',
+        'secondary-container': '#082F3A',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#A78BFA',
+        'on-tertiary': '#160B2E',
+        'tertiary-container': '#26164A',
+        'on-tertiary-container': '#DDD6FE',
+        'warning': '#F59E0B',
+        'on-warning': '#1C1100',
+        'warning-container': '#2E1E04',
+        'on-warning-container': '#FDE68A',
+        'error': '#F87171',
+        'on-error': '#220505',
+        'error-container': '#3B0D0D',
+        'on-error-container': '#FECACA',
+        'surface': '#0A0D0E',
+        'on-surface': '#E6EDF3',
+        'surface-dim': '#07090A',
+        'surface-container-low': '#101518',
+        'surface-container': '#151C21',
+        'surface-container-high': '#1C252C',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#2B3945',
+        'outline-variant': '#1E2830',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Spline Sans Mono"', 'sans-serif'],
+        'title': ['"Spline Sans Mono"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Spline Sans Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500;600;700&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes cursor-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    .terminal-cursor { animation: cursor-blink 1.1s steps(1) infinite; }
+    .scanline-overlay {
+      background: repeating-linear-gradient(0deg, rgba(34, 197, 94, 0.03) 0px, rgba(34, 197, 94, 0.03) 1px, transparent 1px, transparent 3px);
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .terminal-cursor { animation: none; }
+      .scanline-overlay { display: none; }
+    }
+    body.reduce-effects .terminal-cursor { animation: none; }
+    body.reduce-effects .scanline-overlay { display: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="scanline-overlay fixed inset-0 z-50"></div>
+
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Disclaimer Bar -->
+    <div class="bg-warning-container border-b border-warning px-gutter-lg py-gutter-xs flex items-center justify-center gap-gutter-sm text-center">
+      <span class="material-symbols-outlined text-warning text-label-md" aria-hidden="true">info</span>
+      <p class="font-label text-label-sm text-on-warning-container" data-design-text-token="label-sm">
+        All risk, financial, optimization and framework-coverage outputs are estimates requiring qualified review.
+      </p>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-surface-container-low border-b border-outline px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 rounded-xs bg-primary-container border border-primary flex items-center justify-center font-label text-label-md text-primary font-bold" aria-hidden="true">&gt;_</span>
+          <span class="font-headline text-title-md text-on-surface tracking-tight" data-design-text-token="title-md">CyberRisk Terminal</span>
+        </div>
+        <div class="hidden md:flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-surface-dim border border-outline-variant rounded-xs font-label text-label-md text-on-surface-variant">
+          <span class="text-primary">root@cyber-risk</span><span>:</span><span class="text-secondary">~/overview</span><span>$</span>
+          <span class="inline-block w-2 h-3.5 bg-primary terminal-cursor" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xs bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">search</span>
+          <span data-design-text-token="label-sm">Command</span>
+          <kbd class="px-gutter-xs bg-surface-dim border border-outline-variant rounded-xs text-label-sm text-on-surface">Ctrl+K</kbd>
+        </button>
+
+        <button type="button" onclick="document.getElementById(&#39;legend-popover&#39;).classList.toggle(&#39;hidden&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-surface-container border border-outline text-on-surface-variant hover:text-secondary font-label text-label-sm">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">sell</span>
+          <span data-design-text-token="label-sm">Data Labels</span>
+        </button>
+
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-warning-container border border-warning text-on-warning-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-label-sm" aria-hidden="true">schedule</span>
+          RUN-04 · 18d [STALE]
+        </span>
+
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-primary-container border border-primary text-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+          <span class="w-2 h-2 rounded-full bg-primary" aria-hidden="true"></span>
+          API: ONLINE
+        </span>
+
+        <button type="button" onclick="document.body.classList.toggle(&#39;reduce-effects&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface font-label text-label-sm">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">visibility_off</span>
+          <span data-design-text-token="label-sm">Reduce effects</span>
+        </button>
+
+        <button type="button" aria-label="Help and shortcuts" class="inline-flex items-center justify-center w-7 h-7 rounded-xs bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface font-label text-label-sm">?</button>
+      </div>
+    </header>
+
+    <!-- Data Label Legend Popover -->
+    <div id="legend-popover" class="hidden fixed right-6 top-24 z-40 w-80 bg-surface-container border border-outline rounded-sm p-gutter-lg">
+      <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm mb-gutter-sm">
+        <span class="font-label text-label-md text-on-surface">Data Provenance Legend</span>
+        <button type="button" onclick="document.getElementById(&#39;legend-popover&#39;).classList.add(&#39;hidden&#39;)" class="text-on-surface-variant hover:text-on-surface font-label text-label-sm">[x]</button>
+      </div>
+      <div class="flex flex-col gap-gutter-sm font-label text-label-sm">
+        <div class="flex items-center justify-between"><span class="px-gutter-xs bg-secondary-container text-on-secondary-container border border-secondary rounded-xs">OBSERVED</span><span class="text-on-surface-variant">Direct telemetry / scan</span></div>
+        <div class="flex items-center justify-between"><span class="px-gutter-xs bg-primary-container text-on-primary-container border border-primary rounded-xs">USER_PROVIDED</span><span class="text-on-surface-variant">Analyst-entered input</span></div>
+        <div class="flex items-center justify-between"><span class="px-gutter-xs bg-tertiary-container text-on-tertiary-container border border-tertiary rounded-xs">PREDICTED</span><span class="text-on-surface-variant">ML demo estimate</span></div>
+        <div class="flex items-center justify-between"><span class="px-gutter-xs bg-warning-container text-on-warning-container border border-warning rounded-xs">SYNTHETIC</span><span class="text-on-surface-variant">Placeholder / seeded</span></div>
+        <div class="flex items-center justify-between"><span class="px-gutter-xs bg-surface-container-high text-on-surface border border-outline rounded-xs">IMPORTED</span><span class="text-on-surface-variant">CSV / JSON upload</span></div>
+        <div class="flex items-center justify-between"><span class="px-gutter-xs bg-surface-dim text-on-surface-variant border border-outline rounded-xs">SIMULATED</span><span class="text-on-surface-variant">Monte Carlo output</span></div>
+      </div>
+    </div>
+
+    <!-- Body Shell -->
+    <div class="flex-1 flex">
+      <!-- Left Sidebar -->
+      <aside class="w-16 lg:w-60 shrink-0 bg-surface-container-low border-r border-outline flex flex-col justify-between py-gutter-lg">
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs px-gutter-sm">
+          <a href="../overview/Overview.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs bg-primary-container border border-primary text-on-primary-container font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">dashboard</span><span class="hidden lg:inline">Overview</span></span>
+            <span class="hidden lg:inline text-label-sm opacity-80">g o</span>
+          </a>
+          <a href="../assets/Assets.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">dns</span><span class="hidden lg:inline">Assets</span></span>
+            <span class="hidden lg:inline text-label-sm">g a</span>
+          </a>
+          <a href="../vulnerabilities/Vulnerabilities.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">bug_report</span><span class="hidden lg:inline">Vulnerabilities</span></span>
+            <span class="hidden lg:inline text-label-sm">g v</span>
+          </a>
+          <a href="../risk-analysis/RiskAnalysis.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span><span class="hidden lg:inline">Risk Analysis</span></span>
+            <span class="hidden lg:inline text-label-sm">g r</span>
+          </a>
+          <a href="../scenarios/Scenarios.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">science</span><span class="hidden lg:inline">Scenarios &amp; Stress</span></span>
+            <span class="hidden lg:inline text-label-sm">g s</span>
+          </a>
+          <a href="../investments/Investments.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance_wallet</span><span class="hidden lg:inline">Investments</span></span>
+            <span class="hidden lg:inline text-label-sm">g i</span>
+          </a>
+          <a href="../data-sources/DataSources.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">database</span><span class="hidden lg:inline">Data Sources</span></span>
+            <span class="hidden lg:inline text-label-sm">g d</span>
+          </a>
+          <a href="../governance/GovernanceMapping.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">policy</span><span class="hidden lg:inline">Governance</span></span>
+            <span class="hidden lg:inline text-label-sm">g m</span>
+          </a>
+          <a href="../history/AssessmentHistory.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span><span class="hidden lg:inline">History</span></span>
+            <span class="hidden lg:inline text-label-sm">g h</span>
+          </a>
+          <a href="../reports/Reports.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">description</span><span class="hidden lg:inline">Reports</span></span>
+            <span class="hidden lg:inline text-label-sm">g p</span>
+          </a>
+          <a href="../methodology/Methodology.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md" aria-hidden="true">menu_book</span><span class="hidden lg:inline">Methodology</span></span>
+            <span class="hidden lg:inline text-label-sm">g ?</span>
+          </a>
+        </nav>
+
+        <div class="hidden lg:block px-gutter-md pt-gutter-lg border-t border-outline-variant">
+          <div class="bg-surface-dim border border-outline-variant rounded-xs p-gutter-sm font-label text-label-sm text-on-surface-variant">
+            <div class="text-primary mb-gutter-xs">[ SESSION ]</div>
+            <div>Seed: 4096 · N=10,000</div>
+            <div>Currency: INR (₹)</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-gutter-xl flex flex-col gap-gutter-xl min-w-0">
+        <!-- Skippable Boot Sequence Strip -->
+        <div id="boot-strip" class="bg-surface-dim border border-outline rounded-sm px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="font-label text-label-sm text-on-surface-variant flex flex-wrap items-center gap-gutter-md">
+            <span class="text-primary">[BOOT OK]</span>
+            <span>Loaded 148 assets [OBSERVED] · 42 CVEs · Monte Carlo engine ready (seed 4096)</span>
+          </div>
+          <button type="button" onclick="document.getElementById(&#39;boot-strip&#39;).classList.add(&#39;hidden&#39;)" class="font-label text-label-sm text-secondary hover:text-on-surface">[ skip ]</button>
+        </div>
+
+        <!-- Page Title & [ EXECUTIVE | TECHNICAL ] Toggle -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-lg border-b border-outline pb-gutter-lg">
+          <div>
+            <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Financial Cyber Risk Overview</h1>
+            <p class="font-body text-body-sm text-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">
+              Monetary loss estimates and exposure posture from assessment RUN-2026-11-19-04. Placeholder telemetry for planning.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-gutter-md">
+            <!-- COMPONENT: tabs-horizontal -->
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+              <div role="tablist" aria-label="Dashboard perspective" class="inline-flex items-center bg-surface-dim border border-outline rounded-sm p-gutter-xs gap-gutter-xs">
+                <button role="tab" id="tab-exec" aria-selected="true" onclick="switchView(&#39;exec&#39;)" class="px-gutter-md py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-primary font-label text-label-lg">[ EXECUTIVE ]</button>
+                <button role="tab" id="tab-tech" aria-selected="false" onclick="switchView(&#39;tech&#39;)" class="px-gutter-md py-gutter-xs rounded-xs text-on-surface-variant hover:text-on-surface border border-transparent font-label text-label-lg">[ TECHNICAL ]</button>
+              </div>
+            </div>
+            <a href="../risk-analysis/RiskAnalysis.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-lg border border-primary hover:bg-on-primary-container whitespace-nowrap shrink-0">
+              <span data-design-text-token="label-lg">$ run assessment</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- EXECUTIVE VIEW -->
+        <section id="panel-exec" class="flex flex-col gap-gutter-xl">
+          <!-- KPI Row (7 Metrics) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
+            <!-- Baseline EAL -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">Baseline EAL</span>
+                <span class="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">SIMULATED</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-display text-display-lg text-on-surface tabular-nums">₹2,31,80,000</span>
+                <span class="font-label text-label-sm text-warning tabular-nums">+4.2%</span>
+              </div>
+              <p class="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs tabular-nums">95% conf · 12m · seed 4096 · MC · reported by assessment</p>
+            </article>
+
+            <!-- Residual EAL -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">Residual EAL</span>
+                <span class="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">SIMULATED</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-display text-display-lg text-primary tabular-nums">₹1,42,80,000</span>
+                <span class="font-label text-label-sm text-primary tabular-nums">-38.4%</span>
+              </div>
+              <p class="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs tabular-nums">95% conf · 12m · seed 4096 · MC · reported by assessment</p>
+            </article>
+
+            <!-- VaR 95% -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">VaR 95%</span>
+                <span class="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">SIMULATED</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-display text-display-lg text-on-surface tabular-nums">₹3,85,00,000</span>
+                <span class="font-label text-label-sm text-error tabular-nums">+6.1%</span>
+              </div>
+              <p class="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs tabular-nums">95% conf · 12m · seed 4096 · MC · reported by assessment</p>
+            </article>
+
+            <!-- CVaR 95% -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">CVaR 95% (Tail)</span>
+                <span class="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">SIMULATED</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-display text-display-lg text-warning tabular-nums">₹5,12,40,000</span>
+                <span class="font-label text-label-sm text-error tabular-nums">+8.0%</span>
+              </div>
+              <p class="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs tabular-nums">95% conf · 12m · seed 4096 · MC · reported by assessment</p>
+            </article>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Loss Avoided -->
+            <article class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">Loss Avoided</span>
+                <span class="font-label text-label-sm text-primary">ANNUALIZED</span>
+              </div>
+              <div class="font-headline text-headline-lg text-primary tabular-nums">₹89,00,000</div>
+              <p class="font-label text-label-sm text-on-surface-variant">Baseline EAL minus Residual EAL · reported by assessment</p>
+            </article>
+            <!-- ROSI -->
+            <article class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">ROSI (Est.)</span>
+                <span class="font-label text-label-sm text-secondary">NET RETURN</span>
+              </div>
+              <div class="font-headline text-headline-lg text-on-surface tabular-nums">147.2%</div>
+              <p class="font-label text-label-sm text-on-surface-variant">(Loss Avoided − Spend) / Spend · reported by assessment</p>
+            </article>
+            <!-- Security Spend -->
+            <article class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant uppercase">Security Spend</span>
+                <span class="px-gutter-xs py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-primary font-label text-label-sm">USER_PROVIDED</span>
+              </div>
+              <div class="font-headline text-headline-lg text-on-surface tabular-nums">₹36,00,000</div>
+              <p class="font-label text-label-sm text-on-surface-variant">Active annual control allocation · FY2026-27</p>
+            </article>
+          </div>
+
+          <!-- Charts Row: Loss Exceedance Curve + Baseline vs Residual -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+                <div>
+                  <h2 class="font-title text-title-md text-on-surface">Loss Exceedance Curve (INR)</h2>
+                  <p class="font-label text-label-sm text-on-surface-variant">Y: Probability (%) · X: Annual Loss (₹ Lakhs)</p>
+                </div>
+                <span class="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">SIMULATED</span>
+              </header>
+              <div class="bg-surface-dim border border-outline-variant rounded-xs p-gutter-md">
+                <svg viewBox="0 0 520 200" class="w-full h-48" role="img" aria-label="Loss exceedance curve showing baseline and residual annual loss probabilities in INR">
+                  <!-- Gridlines -->
+                  <line x1="48" y1="20" x2="500" y2="20" stroke="#1E2830" stroke-width="1"></line>
+                  <line x1="48" y1="65" x2="500" y2="65" stroke="#1E2830" stroke-width="1"></line>
+                  <line x1="48" y1="110" x2="500" y2="110" stroke="#1E2830" stroke-width="1"></line>
+                  <line x1="48" y1="155" x2="500" y2="155" stroke="#2B3945" stroke-width="1"></line>
+                  <!-- Y labels -->
+                  <text x="8" y="24" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">100%</text>
+                  <text x="14" y="69" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">50%</text>
+                  <text x="14" y="114" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">15%</text>
+                  <text x="20" y="159" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">0%</text>
+                  <!-- X labels -->
+                  <text x="48" y="180" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">₹0</text>
+                  <text x="180" y="180" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">₹2,00L</text>
+                  <text x="320" y="180" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">₹4,00L</text>
+                  <text x="450" y="180" fill="#94A3B8" font-family="Spline Sans Mono, monospace" font-size="10">₹6,00L</text>
+                  <!-- Baseline curve -->
+                  <path d="M 48 25 C 140 30, 240 80, 340 128 T 495 152" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4 3"></path>
+                  <!-- Residual curve -->
+                  <path d="M 48 28 C 120 55, 200 105, 290 140 T 495 154" fill="none" stroke="#22C55E" stroke-width="2.5"></path>
+                  <!-- VaR 95% marker -->
+                  <line x1="335" y1="20" x2="335" y2="155" stroke="#F87171" stroke-width="1" stroke-dasharray="2 2"></line>
+                  <text x="340" y="34" fill="#F87171" font-family="Spline Sans Mono, monospace" font-size="10">VaR 95%: ₹3,85L</text>
+                </svg>
+              </div>
+              <p class="font-body text-body-sm text-on-surface-variant border-t border-outline-variant pt-gutter-sm">
+                Text summary: Active controls shift the 5% exceedance threshold down from ₹4,90,00,000 (baseline) to ₹3,85,00,000 (residual).
+              </p>
+            </article>
+
+            <!-- Baseline vs Residual Bars -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+                <div>
+                  <h2 class="font-title text-title-md text-on-surface">Baseline vs Residual Loss (INR)</h2>
+                  <p class="font-label text-label-sm text-on-surface-variant">Units: INR · EAL, VaR 95%, CVaR 95%</p>
+                </div>
+                <span class="font-label text-label-sm text-primary">-38.4% EAL</span>
+              </header>
+              <div class="bg-surface-dim border border-outline-variant rounded-xs p-gutter-lg flex flex-col gap-gutter-lg">
+                <div class="flex flex-col gap-gutter-xs">
+                  <div class="flex justify-between font-label text-label-sm"><span>EAL (Expected Annual Loss)</span><span class="tabular-nums text-on-surface">₹2,31,80,000 → ₹1,42,80,000</span></div>
+                  <div class="w-full bg-surface-container h-3 rounded-xs overflow-hidden"><div class="bg-warning h-3" style="width: 68%"></div></div>
+                  <div class="w-full bg-surface-container h-3 rounded-xs overflow-hidden"><div class="bg-primary h-3" style="width: 42%"></div></div>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <div class="flex justify-between font-label text-label-sm"><span>VaR 95%</span><span class="tabular-nums text-on-surface">₹4,90,00,000 → ₹3,85,00,000</span></div>
+                  <div class="w-full bg-surface-container h-3 rounded-xs overflow-hidden"><div class="bg-warning h-3" style="width: 84%"></div></div>
+                  <div class="w-full bg-surface-container h-3 rounded-xs overflow-hidden"><div class="bg-primary h-3" style="width: 66%"></div></div>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <div class="flex justify-between font-label text-label-sm"><span>CVaR 95%</span><span class="tabular-nums text-on-surface">₹6,40,00,000 → ₹5,12,40,000</span></div>
+                  <div class="w-full bg-surface-container h-3 rounded-xs overflow-hidden"><div class="bg-warning h-3" style="width: 96%"></div></div>
+                  <div class="w-full bg-surface-container h-3 rounded-xs overflow-hidden"><div class="bg-primary h-3" style="width: 78%"></div></div>
+                </div>
+              </div>
+              <p class="font-body text-body-sm text-on-surface-variant border-t border-outline-variant pt-gutter-sm">
+                Text summary: Controls reduce EAL by ₹89,00,000, VaR 95% by ₹1,05,00,000, and CVaR 95% by ₹1,27,60,000.
+              </p>
+            </article>
+          </div>
+
+          <!-- Top Exposures Table + Risk by Service / Criticality + Deltas & Gaps -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
+            <!-- Top Exposures Table -->
+            <div class="lg:col-span-2 bg-surface-container-low border border-outline rounded-sm overflow-hidden">
+              <div class="px-gutter-lg py-gutter-md border-b border-outline flex items-center justify-between">
+                <h2 class="font-title text-title-md text-on-surface">Top Financial Exposures</h2>
+                <span class="font-label text-label-sm text-on-surface-variant">Sorted by Residual EAL (INR)</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-surface-container border-b border-outline font-label text-label-sm text-on-surface-variant uppercase">
+                    <tr>
+                      <th class="px-gutter-lg py-gutter-sm">Asset</th>
+                      <th class="px-gutter-lg py-gutter-sm">Service</th>
+                      <th class="px-gutter-lg py-gutter-sm">Criticality</th>
+                      <th class="px-gutter-lg py-gutter-sm text-right">Residual EAL (INR)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-variant font-label text-label-md">
+                    <tr class="hover:bg-surface-container">
+                      <td class="px-gutter-lg py-gutter-sm text-on-surface">upi-core-gateway</td>
+                      <td class="px-gutter-lg py-gutter-sm text-on-surface-variant">Payments</td>
+                      <td class="px-gutter-lg py-gutter-sm"><span class="px-gutter-xs py-gutter-xs rounded-xs bg-error-container text-on-error-container border border-error text-label-sm">CRITICAL</span></td>
+                      <td class="px-gutter-lg py-gutter-sm text-right tabular-nums text-on-surface">₹68,40,000</td>
+                    </tr>
+                    <tr class="hover:bg-surface-container">
+                      <td class="px-gutter-lg py-gutter-sm text-on-surface">kyc-vault-db-01</td>
+                      <td class="px-gutter-lg py-gutter-sm text-on-surface-variant">Identity</td>
+                      <td class="px-gutter-lg py-gutter-sm"><span class="px-gutter-xs py-gutter-xs rounded-xs bg-error-container text-on-error-container border border-error text-label-sm">CRITICAL</span></td>
+                      <td class="px-gutter-lg py-gutter-sm text-right tabular-nums text-on-surface">₹39,10,000</td>
+                    </tr>
+                    <tr class="hover:bg-surface-container">
+                      <td class="px-gutter-lg py-gutter-sm text-on-surface">erp-treasury-api</td>
+                      <td class="px-gutter-lg py-gutter-sm text-on-surface-variant">Finance</td>
+                      <td class="px-gutter-lg py-gutter-sm"><span class="px-gutter-xs py-gutter-xs rounded-xs bg-warning-container text-on-warning-container border border-warning text-label-sm">HIGH</span></td>
+                      <td class="px-gutter-lg py-gutter-sm text-right tabular-nums text-on-surface">₹21,50,000</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Changes Since Last Assessment & Important Gaps -->
+            <div class="flex flex-col gap-gutter-lg">
+              <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+                <h2 class="font-title text-title-md text-on-surface">Changes Since Last Run</h2>
+                <ul class="font-label text-label-sm text-on-surface-variant flex flex-col gap-gutter-xs">
+                  <li class="text-error">+2 KEV CVEs on upi-core-gateway (+₹11,40,000 EAL)</li>
+                  <li class="text-primary">-1 internet-exposed S3 bucket resolved (-₹4,20,000)</li>
+                  <li class="text-secondary">~ Updated asset valuation for kyc-vault-db-01</li>
+                </ul>
+              </div>
+              <div class="bg-warning-container/40 border border-warning rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center gap-gutter-xs text-warning font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">warning</span>
+                  <span>Important Gaps</span>
+                </div>
+                <p class="font-body text-body-sm text-on-surface">
+                  23% of Finance assets lack verified EDR telemetry; loss figures for those nodes rely on synthetic priors.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Risk by Service & Criticality -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <h3 class="font-title text-title-md text-on-surface">Risk by Service (Residual EAL)</h3>
+              <div class="font-label text-label-sm flex flex-col gap-gutter-xs tabular-nums">
+                <div class="flex justify-between"><span>Payments</span><span class="text-on-surface">[██████████░░] ₹68,40,000</span></div>
+                <div class="flex justify-between"><span>Identity</span><span class="text-on-surface">[██████░░░░░░] ₹39,10,000</span></div>
+                <div class="flex justify-between"><span>Finance</span><span class="text-on-surface">[████░░░░░░░░] ₹21,50,000</span></div>
+                <div class="flex justify-between"><span>Internal Ops</span><span class="text-on-surface">[██░░░░░░░░░░] ₹13,80,000</span></div>
+              </div>
+            </div>
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <h3 class="font-title text-title-md text-on-surface">Risk by Asset Criticality</h3>
+              <div class="font-label text-label-sm flex flex-col gap-gutter-xs tabular-nums">
+                <div class="flex justify-between"><span class="text-error">CRITICAL (18 assets)</span><span>[███████████░] ₹1,07,50,000</span></div>
+                <div class="flex justify-between"><span class="text-warning">HIGH (42 assets)</span><span>[████░░░░░░░░] ₹24,90,000</span></div>
+                <div class="flex justify-between"><span class="text-secondary">MEDIUM (61 assets)</span><span>[██░░░░░░░░░░] ₹8,20,000</span></div>
+                <div class="flex justify-between"><span class="text-on-surface-variant">LOW (27 assets)</span><span>[█░░░░░░░░░░░] ₹2,20,000</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TECHNICAL VIEW (Hidden by default, toggled via [ TECHNICAL ]) -->
+        <section id="panel-tech" class="hidden flex-col gap-gutter-xl">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-gutter-lg">
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg">
+              <div class="font-label text-label-sm text-on-surface-variant">TOTAL ASSETS</div>
+              <div class="font-headline text-headline-lg text-on-surface tabular-nums mt-gutter-xs">148</div>
+              <div class="font-label text-label-sm text-secondary mt-gutter-xs">31 internet-exposed</div>
+            </div>
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg">
+              <div class="font-label text-label-sm text-on-surface-variant">KNOWN EXPLOITED (KEV)</div>
+              <div class="font-headline text-headline-lg text-error tabular-nums mt-gutter-xs">9</div>
+              <div class="font-label text-label-sm text-error mt-gutter-xs">Immediate triage</div>
+            </div>
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg">
+              <div class="font-label text-label-sm text-on-surface-variant">OPEN VULNS</div>
+              <div class="font-headline text-headline-lg text-warning tabular-nums mt-gutter-xs">42</div>
+              <div class="font-label text-label-sm text-on-surface-variant mt-gutter-xs">14 Critical · 18 High</div>
+            </div>
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg">
+              <div class="font-label text-label-sm text-on-surface-variant">SOURCE FRESHNESS</div>
+              <div class="font-headline text-headline-lg text-primary tabular-nums mt-gutter-xs">3 / 4</div>
+              <div class="font-label text-label-sm text-warning mt-gutter-xs">1 connector stale</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <h2 class="font-title text-title-md text-on-surface">Prioritized Vulnerabilities</h2>
+              <div class="font-label text-label-sm divide-y divide-outline-variant">
+                <div class="py-gutter-sm flex justify-between"><span>CVE-2024-3094 · upi-core-gateway</span><span class="text-error">KEV · P1</span></div>
+                <div class="py-gutter-sm flex justify-between"><span>CVE-2024-21626 · kyc-vault-db-01</span><span class="text-error">KEV · P1</span></div>
+                <div class="py-gutter-sm flex justify-between"><span>CVE-2023-44487 · erp-treasury-api</span><span class="text-warning">CVSS 7.5 · P2</span></div>
+              </div>
+            </div>
+            <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <h2 class="font-title text-title-md text-on-surface">Control Maturity &amp; Assumptions</h2>
+              <div class="font-label text-label-sm flex flex-col gap-gutter-xs text-on-surface-variant">
+                <div class="flex justify-between"><span>MFA Enforcement</span><span class="text-primary">Level 4 (88% eff.)</span></div>
+                <div class="flex justify-between"><span>Network Segmentation</span><span class="text-warning">Level 2 (42% eff.)</span></div>
+                <div class="flex justify-between"><span>WAF &amp; API Rate Limit</span><span class="text-primary">Level 3 (71% eff.)</span></div>
+                <div class="border-t border-outline-variant pt-gutter-sm mt-gutter-xs">Scenario: Baseline FY26 · Iterations: 10,000 · Seed: 4096</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- tmux/vim Status Line Footer -->
+    <footer class="bg-surface-dim border-t border-outline px-gutter-lg py-gutter-xs flex flex-wrap items-center justify-between gap-gutter-md font-label text-label-sm text-on-surface-variant">
+      <div class="flex flex-wrap items-center gap-gutter-md tabular-nums">
+        <span class="text-primary">[0] API: ONLINE</span>
+        <span>dataset:v2026.11.19 [OBSERVED]</span>
+        <span>RUN-2026-11-19-04 (18d)</span>
+      </div>
+      <div class="text-on-surface-variant">Estimates only — qualified review required</div>
+      <div class="flex items-center gap-gutter-md">
+        <span>v2.4.0</span>
+        <span class="text-secondary">? shortcuts</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function switchView(mode) {
+      const execPanel = document.getElementById('panel-exec');
+      const techPanel = document.getElementById('panel-tech');
+      const execTab = document.getElementById('tab-exec');
+      const techTab = document.getElementById('tab-tech');
+      if (mode === 'exec') {
+        execPanel.classList.remove('hidden');
+        techPanel.classList.add('hidden');
+        techPanel.classList.remove('flex');
+        execTab.className = 'px-gutter-md py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-primary font-label text-label-lg';
+        techTab.className = 'px-gutter-md py-gutter-xs rounded-xs text-on-surface-variant hover:text-on-surface border border-transparent font-label text-label-lg';
+      } else {
+        techPanel.classList.remove('hidden');
+        techPanel.classList.add('flex');
+        execPanel.classList.add('hidden');
+        techTab.className = 'px-gutter-md py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-primary font-label text-label-lg';
+        execTab.className = 'px-gutter-md py-gutter-xs rounded-xs text-on-surface-variant hover:text-on-surface border border-transparent font-label text-label-lg';
+      }
+    }
+  </script>
+
+
+</body></html>

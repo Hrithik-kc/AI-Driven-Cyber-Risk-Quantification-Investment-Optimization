@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Clock, Inbox, Loader2 } from "lucide-react";
+import { AlertTriangle, Clock, Loader2 } from "lucide-react";
 
 export type ViewState =
   | "loading"
@@ -29,15 +29,15 @@ export function StateView({
   if (state === "loading") {
     return (
       <div
-        className="flex flex-col items-center justify-center p-12 text-center"
+        className="flex flex-col items-center justify-center p-12 text-center bg-surface-container-low border border-outline rounded-sm"
         role="status"
         aria-live="polite"
       >
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600 mb-3" aria-hidden="true" />
-        <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          {title || "Loading quantitative data..."}
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" aria-hidden="true" />
+        <h3 className="font-headline text-headline-md text-on-surface">
+          {title || "Loading quantitative telemetry..."}
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        <p className="font-body text-body-sm text-on-surface-variant mt-1">
           {message || "Querying backend simulation engine"}
         </p>
       </div>
@@ -46,90 +46,76 @@ export function StateView({
 
   if (state === "empty") {
     return (
-      <div
-        className="flex flex-col items-center justify-center p-12 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-center bg-white/50 dark:bg-slate-900/50"
+      <section
+        className="bg-surface-container-low border border-outline rounded-sm p-gutter-xl flex flex-col justify-between gap-gutter-lg"
         role="region"
         aria-label={title || "No data available"}
       >
-        <Inbox className="h-10 w-10 text-slate-400 mb-3" aria-hidden="true" />
-        <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">
-          {title || "No Data Available"}
-        </h3>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md">
-          {message || "No records or assessments found in the current scope."}
-        </p>
-        {action && <div className="mt-4">{action}</div>}
-      </div>
+        <div className="flex flex-col gap-gutter-sm">
+          <span className="font-label text-label-sm text-secondary">[ EMPTY STATE · NO DATA LOADED ]</span>
+          <h2 className="font-headline text-headline-md text-on-surface">
+            {title || "No Asset or Vulnerability Datasets Loaded"}
+          </h2>
+          <p className="font-body text-body-sm text-on-surface-variant max-w-2xl leading-relaxed">
+            {message || "The platform requires ingested security telemetry or uploaded CSV inventories to quantify financial exposure (EAL, VaR, CVaR)."}
+          </p>
+        </div>
+        {action && <div className="flex flex-wrap gap-gutter-sm pt-gutter-sm">{action}</div>}
+      </section>
     );
   }
 
   if (state === "error") {
     return (
-      <div
-        className="flex flex-col items-center justify-center p-8 border border-rose-200 bg-rose-50/50 dark:border-rose-900 dark:bg-rose-950/20 rounded-lg text-center"
+      <section
+        className="bg-error-container/20 border border-error rounded-sm p-gutter-xl flex flex-col justify-between gap-gutter-lg"
         role="alert"
       >
-        <AlertCircle className="h-8 w-8 text-rose-600 mb-2" aria-hidden="true" />
-        <h3 className="text-sm font-semibold text-rose-900 dark:text-rose-200">
-          {title || "Operation or Connection Failed"}
-        </h3>
-        <p className="text-xs text-rose-700 dark:text-rose-300 mt-1 max-w-lg">
-          {message || "Unable to communicate with the cyber risk optimization service."}
-        </p>
-        <div className="mt-4 flex gap-3">
+        <div className="flex flex-col gap-gutter-sm">
+          <span className="font-label text-label-sm text-error">[ STATE · ENGINE UNREACHABLE ]</span>
+          <h2 className="font-headline text-headline-md text-on-surface">
+            {title || "Simulation Service Unavailable"}
+          </h2>
+          <p className="font-body text-body-sm text-on-surface-variant max-w-2xl leading-relaxed">
+            {message || "Unable to reach the quantification service at /api/health. Telemetry and calculations remain cached or offline."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-gutter-sm pt-gutter-sm">
           {onRetry && (
             <button
+              type="button"
               onClick={onRetry}
-              className="rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium px-3.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 transition-colors"
+              className="px-gutter-md py-gutter-sm rounded-sm bg-error text-on-error font-label text-label-md hover:opacity-90 transition-opacity"
             >
-              Retry Request
+              $ retry connection
             </button>
           )}
           {action}
         </div>
-      </div>
+      </section>
     );
   }
 
   if (state === "warning" || state === "stale") {
     const Icon = state === "warning" ? AlertTriangle : Clock;
     return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20 p-4">
-        <div className="flex items-start gap-3">
-          <Icon className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="flex-1">
-            <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-              {title || (state === "stale" ? "Data Stale" : "Notice")}
-            </h4>
-            <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
-              {message}
-            </p>
-            {children && <div className="mt-3">{children}</div>}
-          </div>
-          {onRetry && (
-            <button
-              onClick={onRetry}
-              className="text-xs text-amber-800 underline font-medium hover:text-amber-950"
-            >
-              Refresh
-            </button>
-          )}
+      <div
+        role="alert"
+        className="bg-warning-container/30 border border-warning rounded-sm p-gutter-lg flex items-start gap-gutter-md"
+      >
+        <Icon className="h-5 w-5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="space-y-1">
+          <h3 className="font-title text-title-md text-on-warning-container font-semibold">
+            {title || "Assessment Telemetry Stale"}
+          </h3>
+          <p className="font-body text-body-sm text-on-surface-variant leading-relaxed">
+            {message || "Telemetry exceeds recommended freshness boundaries. Risk figures may not reflect recent network changes."}
+          </p>
+          {action && <div className="pt-2">{action}</div>}
         </div>
       </div>
     );
   }
 
-  // Success state with optional banner
-  return (
-    <div>
-      {title && (
-        <div className="flex items-center gap-2 p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-xs mb-4">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
-          <span>{title}</span>
-        </div>
-      )}
-      {children}
-    </div>
-  );
+  return <div>{children}</div>;
 }
-

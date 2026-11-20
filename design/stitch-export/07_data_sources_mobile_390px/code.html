@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Sources (Mobile) — CyberRisk Terminal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#22C55E',
+        'on-primary': '#04180B',
+        'primary-container': '#0B2E1A',
+        'on-primary-container': '#86EFAC',
+        'secondary': '#22D3EE',
+        'on-secondary': '#041B20',
+        'secondary-container': '#082F3A',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#A78BFA',
+        'on-tertiary': '#160B2E',
+        'tertiary-container': '#26164A',
+        'on-tertiary-container': '#DDD6FE',
+        'warning': '#F59E0B',
+        'on-warning': '#1C1100',
+        'warning-container': '#2E1E04',
+        'on-warning-container': '#FDE68A',
+        'error': '#F87171',
+        'on-error': '#220505',
+        'error-container': '#3B0D0D',
+        'on-error-container': '#FECACA',
+        'surface': '#0A0D0E',
+        'on-surface': '#E6EDF3',
+        'surface-dim': '#07090A',
+        'surface-container-low': '#101518',
+        'surface-container': '#151C21',
+        'surface-container-high': '#1C252C',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#2B3945',
+        'outline-variant': '#1E2830',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Spline Sans Mono"', 'sans-serif'],
+        'title': ['"Spline Sans Mono"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Spline Sans Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500;600;700&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="bg-warning-container border-b border-warning px-gutter-md py-gutter-xs flex items-center gap-gutter-xs">
+      <span class="material-symbols-outlined text-warning text-label-sm shrink-0">info</span>
+      <p class="font-label text-label-sm text-on-warning-container">Estimates requiring qualified review.</p>
+    </div>
+
+    <header class="bg-surface-container-low border-b border-outline px-gutter-md py-gutter-sm flex items-center justify-between sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" aria-label="Open navigation menu" class="w-8 h-8 rounded-xs bg-surface-container border border-outline flex items-center justify-center text-on-surface">
+          <span class="material-symbols-outlined text-title-md">menu</span>
+        </button>
+        <span class="font-headline text-title-md text-on-surface">Data Sources</span>
+      </div>
+      <span class="w-2.5 h-2.5 rounded-full bg-primary" aria-label="API online"></span>
+    </header>
+
+    <main class="flex-1 p-gutter-md flex flex-col gap-gutter-lg">
+      <!-- Source Health Cards -->
+      <section class="grid grid-cols-1 gap-gutter-sm font-label text-label-sm">
+        <div class="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex justify-between items-center">
+          <div><div class="text-on-surface font-semibold">Qualys VMDR</div><div class="text-on-surface-variant">14m ago · 0 errors</div></div>
+          <span class="px-gutter-xs py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-primary">LIVE</span>
+        </div>
+        <div class="bg-surface-container-low border border-error rounded-sm p-gutter-md flex justify-between items-center">
+          <div><div class="text-on-surface font-semibold">CrowdStrike Falcon</div><div class="text-error">HTTP 503 timeout</div></div>
+          <span class="px-gutter-xs py-gutter-xs rounded-xs bg-error-container text-on-error-container border border-error">UNAVAILABLE</span>
+        </div>
+      </section>
+
+      <!-- Mobile Upload Form -->
+      <section class="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex flex-col gap-gutter-md font-label text-label-sm">
+        <h1 class="font-title text-title-md text-on-surface">Ingest Dataset</h1>
+        <div class="border border-dashed border-outline rounded-xs bg-surface-dim p-gutter-lg text-center text-on-surface-variant">Tap to select CSV / JSON</div>
+        <label class="flex flex-col gap-gutter-xs text-on-surface-variant">
+          <span>Data Label (REQUIRED)</span>
+          <select required class="bg-surface-dim border border-warning rounded-xs px-gutter-sm py-gutter-xs text-on-surface">
+            <option value selected disabled>-- Select label (no default) --</option>
+            <option>OBSERVED</option><option>USER_PROVIDED</option><option>IMPORTED</option>
+          </select>
+        </label>
+        <button type="button" class="w-full py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0">$ ingest dataset</button>
+      </section>
+
+      <!-- Last Result -->
+      <section class="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex flex-col gap-gutter-sm font-label text-label-sm">
+        <div class="flex justify-between"><span class="text-on-surface">Last Result</span><span class="text-warning">PARTIAL (1,416 / 1,420)</span></div>
+        <div class="text-error">Row 412 · asset_value_inr · ERR_NEG</div>
+      </section>
+    </main>
+
+    <footer class="bg-surface-dim border-t border-outline px-gutter-md py-gutter-xs flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+      <span class="text-primary">[0] ONLINE · v2026.11.19</span>
+      <span>v2.4.0</span>
+    </footer>
+  </div>
+
+
+</body></html>

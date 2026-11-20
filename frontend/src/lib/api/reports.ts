@@ -1,5 +1,3 @@
-import { apiClient } from "./client";
-
 export interface ReportExportPayload {
   title?: string;
   assessment?: Record<string, unknown>;

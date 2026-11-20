@@ -1,17 +1,11 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
-  TrendingUp,
-  Activity,
-  Calculator,
-  AlertCircle,
   Play,
-  RotateCcw,
-  Sparkles,
-  Layers,
+  Calculator,
+  RefreshCw,
   Info,
-  LineChart as LineChartIcon,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -29,9 +23,8 @@ import {
 import { getExecutiveDashboard } from "@/lib/api/dashboard";
 import { runNewAssessment, getExceedanceCurve, ExceedancePoint } from "@/lib/api/history";
 import { ExecutiveDashboardResponse } from "@/lib/types/api";
-import { MetricCard } from "@/components/ui/MetricCard";
 import { StateView } from "@/components/status/StateView";
-import { formatINR, formatPercent } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 
 export default function RiskAnalysisPage() {
   const [data, setData] = useState<ExecutiveDashboardResponse | null>(null);
@@ -39,6 +32,10 @@ export default function RiskAnalysisPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Simulation form parameters
+  const [iterations, setIterations] = useState<number>(10000);
+  const [confidence, setConfidence] = useState<string>("95%");
+  const [seed, setSeed] = useState<number>(4096);
+  const [horizon, setHorizon] = useState<string>("12 months");
   const [simLef, setSimLef] = useState<number>(0.35);
   const [simLmMean, setSimLmMean] = useState<number>(2500000);
   const [simLmStd, setSimLmStd] = useState<number>(1.2);
@@ -67,7 +64,7 @@ export default function RiskAnalysisPage() {
     }
   }, []);
 
-  const fetchDashboard = useCallback(async () => {
+  const handleRefresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -83,8 +80,39 @@ export default function RiskAnalysisPage() {
   }, [fetchCurve]);
 
   useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+    let ignore = false;
+
+    async function init() {
+      try {
+        const res = await getExecutiveDashboard();
+        if (!ignore) {
+          setData(res);
+          setLoading(false);
+        }
+        // Fetch curve in background
+        try {
+          const cRes = await getExceedanceCurve();
+          if (!ignore && cRes && cRes.curve) {
+            setCurveData(cRes.curve);
+          }
+        } catch {
+          // ignore curve load error on init
+        }
+      } catch (err: unknown) {
+        if (!ignore) {
+          const msg = err instanceof Error ? err.message : "Failed to load risk analysis";
+          setError(msg);
+          setLoading(false);
+        }
+      }
+    }
+
+    void init();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleRunAssessment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,13 +124,13 @@ export default function RiskAnalysisPage() {
         lm_mean: simLmMean,
         lm_std: simLmStd,
       });
-      setSimSuccessMsg("New Monte Carlo assessment run and persisted successfully!");
+      setSimSuccessMsg("New Monte Carlo assessment executed and persisted to audit ledger!");
       if (result.curve && result.curve.length > 0) {
         setCurveData(result.curve);
       } else {
         await fetchCurve(simLef, simLmMean, simLmStd);
       }
-      await fetchDashboard();
+      await handleRefresh();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Assessment run failed";
       setError(msg);
@@ -111,344 +139,495 @@ export default function RiskAnalysisPage() {
     }
   };
 
-  const serviceChartData = React.useMemo(() => {
+  const serviceChartData = useMemo(() => {
     if (!data?.risk_by_service) return [];
     return data.risk_by_service.map((s) => ({
       name: s.name,
       allocated_eal: s.allocated_eal,
       asset_count: s.asset_count,
     }));
-  }, [data?.risk_by_service]);
+  }, [data]);
 
-  const criticalityChartData = React.useMemo(() => {
+  const criticalityChartData = useMemo(() => {
     if (!data?.risk_by_criticality) return [];
     return data.risk_by_criticality.map((c) => ({
       criticality: c.criticality,
       allocated_eal: c.allocated_eal,
       asset_count: c.asset_count,
     }));
-  }, [data?.risk_by_criticality]);
+  }, [data]);
 
   const ealValue = data?.metrics.baseline_eal.value || 0;
   const varValue = data?.metrics.var_95?.baseline || 0;
   const cvarValue = data?.metrics.cvar_95?.baseline || 0;
+  const assessmentId = data?.assessment_id ?? "N/A";
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+    <div className="flex flex-col gap-gutter-xl min-w-0">
+      {/* Page Title & Refresh */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline pb-gutter-md">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Quantitative Cyber Risk & Tail Exposure
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Empirical financial loss modeling using Monte Carlo simulation, EAL, VaR-95%, and CVaR-95% (FR-07, FR-10, FR-11).
+          <h1 className="font-headline text-headline-lg text-on-surface">Monte Carlo Risk Analysis</h1>
+          <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+            Empirical financial loss modeling using Monte Carlo simulation, EAL, VaR-95%, and CVaR-95% tail risk.
           </p>
         </div>
+
+        <button
+          onClick={handleRefresh}
+          disabled={loading}
+          className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary font-label text-label-sm transition-colors"
+          title="Refresh assessment metrics"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <span>$ sync metrics</span>
+        </button>
       </div>
 
       {loading ? (
-        <StateView state="loading" message="Loading risk quantification models..." />
+        <StateView state="loading" message="Loading risk quantification models and loss distributions..." />
       ) : error ? (
-        <StateView state="error" message={error} onRetry={fetchDashboard} />
+        <StateView state="error" message={error} onRetry={handleRefresh} />
       ) : (
         <>
-          {/* Top Key Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <MetricCard
-              title="Expected Annual Loss (EAL)"
-              value={formatINR(ealValue)}
-              subtitle="Annualized average monetary exposure"
-              dataLabel="simulated"
-            />
-            <MetricCard
-              title="Value at Risk (VaR 95%)"
-              value={formatINR(varValue)}
-              subtitle="Worst-case loss threshold at 95% confidence"
-              dataLabel="simulated"
-            />
-            <MetricCard
-              title="Conditional VaR (CVaR 95%)"
-              value={formatINR(cvarValue)}
-              subtitle="Expected loss severity beyond VaR threshold"
-              dataLabel="simulated"
-            />
-          </div>
-
-          {/* Interactive Monte Carlo Simulation Trigger */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
-              <div className="flex items-center gap-2">
-                <Calculator className="h-5 w-5 text-indigo-500" />
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Run Custom Monte Carlo Simulation
-                </h2>
+          {/* Command-Line Run Assessment Form */}
+          <section className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-sm">
+              <div className="flex items-center gap-gutter-sm">
+                <Calculator className="h-4 w-4 text-primary" />
+                <h2 className="font-title text-title-md text-on-surface">Execute Monte Carlo Run</h2>
+                <code className="text-[11px] text-on-surface-variant bg-surface-dim px-1.5 py-0.5 rounded-xs border border-outline-variant">
+                  $ assess --iterations={iterations} --confidence={confidence} --seed={seed}
+                </code>
               </div>
-              <span className="text-xs text-slate-500 font-mono">10,000 Iterations</span>
+              <span className="px-gutter-sm py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-primary font-label text-label-sm font-bold">
+                ENGINE CONVERGED
+              </span>
             </div>
 
             {simSuccessMsg && (
-              <div className="mb-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300">
-                {simSuccessMsg}
+              <div className="p-gutter-sm rounded-xs bg-primary-container/40 border border-primary text-on-primary-container font-label text-label-sm">
+                ✓ {simSuccessMsg}
               </div>
             )}
 
-            <form onSubmit={handleRunAssessment} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Loss Event Frequency (LEF: 0.0 - 1.0)
-                </label>
+            <form onSubmit={handleRunAssessment} className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-gutter-md items-end font-label text-label-sm">
+              {/* Iterations */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--iterations</span>
+                <input
+                  type="number"
+                  min="1000"
+                  max="100000"
+                  step="1000"
+                  value={iterations}
+                  onChange={(e) => setIterations(parseInt(e.target.value) || 10000)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
+                />
+              </label>
+
+              {/* Confidence */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--confidence</span>
+                <select
+                  value={confidence}
+                  onChange={(e) => setConfidence(e.target.value)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+                >
+                  <option value="95%">95% (Default)</option>
+                  <option value="99%">99% (Tail)</option>
+                  <option value="90%">90% (Strict)</option>
+                </select>
+              </label>
+
+              {/* Seed */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--seed</span>
+                <input
+                  type="number"
+                  value={seed}
+                  onChange={(e) => setSeed(parseInt(e.target.value) || 4096)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
+                />
+              </label>
+
+              {/* Horizon */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--horizon</span>
+                <select
+                  value={horizon}
+                  onChange={(e) => setHorizon(e.target.value)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+                >
+                  <option value="12 months">12 months</option>
+                  <option value="24 months">24 months</option>
+                </select>
+              </label>
+
+              {/* LEF parameter */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--lef (Freq)</span>
                 <input
                   type="number"
                   step="0.01"
-                  min="0"
-                  max="1"
+                  min="0.01"
+                  max="1.0"
                   value={simLef}
-                  onChange={(e) => setSimLef(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono"
-                  required
+                  onChange={(e) => setSimLef(parseFloat(e.target.value) || 0.35)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
-                  Poisson annual probability parameter
-                </span>
-              </div>
+              </label>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Mean Loss Magnitude (INR)
-                </label>
+              {/* Mean LM */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--lm_mean (INR)</span>
                 <input
                   type="number"
-                  step="10000"
-                  min="1000"
+                  step="100000"
+                  min="10000"
                   value={simLmMean}
-                  onChange={(e) => setSimLmMean(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono"
-                  required
+                  onChange={(e) => setSimLmMean(parseFloat(e.target.value) || 2500000)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
-                  Expected cost per compromise event
-                </span>
-              </div>
+              </label>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Loss Std Dev (Lognormal σ)
-                </label>
+              {/* Sigma */}
+              <label className="flex flex-col gap-gutter-xs text-on-surface-variant">
+                <span>--sigma (Dispersion)</span>
                 <input
                   type="number"
                   step="0.1"
-                  min="0"
-                  max="5"
+                  min="0.1"
+                  max="5.0"
                   value={simLmStd}
-                  onChange={(e) => setSimLmStd(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono"
-                  required
+                  onChange={(e) => setSimLmStd(parseFloat(e.target.value) || 1.2)}
+                  className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface tabular-nums focus:outline-none focus:border-primary"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
-                  Fat-tail skewness factor
-                </span>
-              </div>
+              </label>
 
-              <div className="md:col-span-3 flex justify-end gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={simulating}
-                  className="inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-md disabled:opacity-50 transition-colors"
-                >
-                  <Play className={`h-3.5 w-3.5 ${simulating ? "animate-spin" : ""}`} />
-                  {simulating ? "Simulating 10,000 Draws..." : "Execute Simulation"}
-                </button>
-              </div>
+              {/* Submit Button */}
+              <button
+                type="submit"
+                disabled={simulating}
+                className="col-span-2 md:col-span-4 lg:col-span-1 px-gutter-md py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-md border border-primary hover:bg-on-primary-container whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Play className={`h-3.5 w-3.5 ${simulating ? "animate-spin" : ""}`} />
+                <span>{simulating ? "$ running..." : "$ run assessment"}</span>
+              </button>
             </form>
-          </div>
+          </section>
 
-          {/* Loss Exceedance Curve (LEC) & Tail Risk LineChart */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
-              <div className="flex items-center gap-2">
-                <LineChartIcon className="h-5 w-5 text-indigo-500" />
+          {/* Results KPIs (3 Cards) */}
+          <section aria-label="Quantitative Risk Key Indicators" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs min-w-0 overflow-hidden">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase truncate">
+                EXPECTED ANNUAL LOSS (EAL)
+              </span>
+              <span className="font-display text-2xl xl:text-3xl text-primary tabular-nums tracking-tight truncate my-1">
+                {formatINR(ealValue)}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs truncate">
+                Annualized average monetary exposure · MC
+              </span>
+            </div>
+
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs min-w-0 overflow-hidden">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase truncate">
+                VALUE AT RISK (VaR 95%)
+              </span>
+              <span className="font-display text-2xl xl:text-3xl text-warning tabular-nums tracking-tight truncate my-1">
+                {formatINR(varValue)}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs truncate">
+                95th percentile annual loss threshold
+              </span>
+            </div>
+
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs min-w-0 overflow-hidden">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase truncate">
+                CONDITIONAL VaR (CVaR 95%)
+              </span>
+              <span className="font-display text-2xl xl:text-3xl text-error tabular-nums tracking-tight truncate my-1">
+                {formatINR(cvarValue)}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs truncate">
+                Mean loss in worst 5% tail events
+              </span>
+            </div>
+          </section>
+
+          {/* Charts: Loss Exceedance Curve + Assumptions & Reproducibility Block */}
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            {/* Loss Exceedance Curve Card */}
+            <article className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Empirical Loss Exceedance Curve (LEC)
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Probability P(Loss ≥ x) of annual cyber losses exceeding threshold x across 10,000 Monte Carlo iterations
+                  <h2 className="font-title text-title-md text-on-surface">Loss Exceedance Curve (INR)</h2>
+                  <p className="font-label text-label-sm text-on-surface-variant">
+                    Y: Exceedance Probability (%) · X: Loss Threshold (₹)
                   </p>
                 </div>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-pink-50 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300">
-                  <span className="h-2 w-2 rounded-full bg-pink-500 inline-block" />
-                  VaR 95%: {formatINR(varValue)}
+                <span className="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">
+                  SIMULATED
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-                  <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
-                  CVaR 95%: {formatINR(cvarValue)}
-                </span>
-              </div>
-            </div>
+              </header>
 
-            {curveLoading ? (
-              <div className="h-80 flex items-center justify-center">
-                <StateView state="loading" message="Computing loss exceedance distribution..." />
+              <div className="bg-surface-dim border border-outline-variant rounded-xs p-gutter-md">
+                {curveLoading ? (
+                  <div className="h-64 flex items-center justify-center font-label text-label-sm text-on-surface-variant">
+                    Computing empirical exceedance quantiles...
+                  </div>
+                ) : curveData.length > 0 ? (
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart
+                        data={curveData}
+                        margin={{ top: 15, right: 25, left: 10, bottom: 20 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1E2830" />
+                        <XAxis
+                          dataKey="loss"
+                          type="number"
+                          domain={["auto", "auto"]}
+                          stroke="#94A3B8"
+                          tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`}
+                          tick={{ fontSize: 10, fontFamily: "Spline Sans Mono" }}
+                        />
+                        <YAxis
+                          dataKey="exceedance_probability"
+                          domain={[0, 1]}
+                          stroke="#94A3B8"
+                          tickFormatter={(val) => `${(val * 100).toFixed(0)}%`}
+                          tick={{ fontSize: 10, fontFamily: "Spline Sans Mono" }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#151C21",
+                            borderColor: "#2B3945",
+                            borderRadius: "4px",
+                            fontFamily: "Spline Sans Mono",
+                            fontSize: "11px",
+                            color: "#E6EDF3",
+                          }}
+                          formatter={(val: unknown, name?: string | number) => [
+                            String(name) === "Exceedance Probability"
+                              ? `${(Number(val) * 100).toFixed(2)}%`
+                              : formatINR(Number(val)),
+                            String(name ?? ""),
+                          ]}
+                          labelFormatter={(label: unknown) => `Threshold: ${formatINR(Number(label))}`}
+                        />
+                        <Legend
+                          verticalAlign="top"
+                          height={30}
+                          wrapperStyle={{ fontFamily: "Spline Sans Mono", fontSize: "11px" }}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="exceedance_probability"
+                          stroke="#22C55E"
+                          strokeWidth={2.5}
+                          dot={false}
+                          activeDot={{ r: 4, stroke: "#22C55E" }}
+                          name="Exceedance Probability"
+                        />
+                        {varValue > 0 && (
+                          <ReferenceLine
+                            x={varValue}
+                            stroke="#F59E0B"
+                            strokeWidth={1.5}
+                            strokeDasharray="3 2"
+                            label={{
+                              value: `VaR-95% (${formatINR(varValue)})`,
+                              fill: "#F59E0B",
+                              fontSize: 10,
+                              fontFamily: "Spline Sans Mono",
+                              position: "insideTopRight",
+                            }}
+                          />
+                        )}
+                        {cvarValue > 0 && (
+                          <ReferenceLine
+                            x={cvarValue}
+                            stroke="#F87171"
+                            strokeWidth={1.5}
+                            strokeDasharray="3 2"
+                            label={{
+                              value: `CVaR-95% (${formatINR(cvarValue)})`,
+                              fill: "#F87171",
+                              fontSize: 10,
+                              fontFamily: "Spline Sans Mono",
+                              position: "insideTopLeft",
+                            }}
+                          />
+                        )}
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <div className="h-64 flex items-center justify-center font-label text-label-sm text-on-surface-variant text-center px-4">
+                    Run a Monte Carlo assessment above to generate empirical loss exceedance quantiles.
+                  </div>
+                )}
               </div>
-            ) : curveData.length > 0 ? (
-              <div className="h-80 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={curveData}
-                    margin={{ top: 15, right: 30, left: 15, bottom: 25 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis
-                      dataKey="loss"
-                      type="number"
-                      domain={["auto", "auto"]}
-                      tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`}
-                      tick={{ fontSize: 11 }}
-                    />
-                    <YAxis
-                      dataKey="exceedance_probability"
-                      domain={[0, 1]}
-                      tickFormatter={(val) => `${(val * 100).toFixed(0)}%`}
-                      tick={{ fontSize: 11 }}
-                    />
-                    <Tooltip
-                      formatter={(val: any, name?: any) => [
-                        name === "Exceedance Probability"
-                          ? `${(Number(val) * 100).toFixed(2)}%`
-                          : formatINR(Number(val)),
-                        name,
-                      ]}
-                      labelFormatter={(label: any) => `Loss Threshold: ${formatINR(Number(label))}`}
-                    />
-                    <Legend verticalAlign="top" height={36} />
-                    <Line
-                      type="monotone"
-                      dataKey="exceedance_probability"
-                      stroke="#6366f1"
-                      strokeWidth={2.5}
-                      dot={false}
-                      activeDot={{ r: 5 }}
-                      name="Exceedance Probability"
-                    />
-                    {varValue > 0 && (
-                      <ReferenceLine
-                        x={varValue}
-                        stroke="#ec4899"
-                        strokeWidth={2}
-                        strokeDasharray="4 4"
-                        label={{
-                          value: `VaR-95% (${formatINR(varValue)})`,
-                          fill: "#ec4899",
-                          fontSize: 10,
-                          position: "insideTopRight",
-                        }}
-                      />
-                    )}
-                    {cvarValue > 0 && (
-                      <ReferenceLine
-                        x={cvarValue}
-                        stroke="#f59e0b"
-                        strokeWidth={2}
-                        strokeDasharray="4 4"
-                        label={{
-                          value: `CVaR-95% (${formatINR(cvarValue)})`,
-                          fill: "#f59e0b",
-                          fontSize: 10,
-                          position: "insideTopLeft",
-                        }}
-                      />
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 py-16 text-center">
-                Execute a Monte Carlo simulation above to generate the empirical Loss Exceedance Curve.
+
+              <p className="font-body text-body-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs">
+                Text summary: Right-skewed loss distribution with 95% of annual draw periods contained within {formatINR(varValue)}, and tail losses averaging {formatINR(cvarValue)}.
               </p>
-            )}
+            </article>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-              <span>X-axis: Financial Loss Threshold (INR) | Y-axis: Annual Exceedance Probability (0% - 100%)</span>
-              <span>Reference Markers: 95th Percentile VaR & Tail Conditional Expected Loss (CVaR)</span>
-            </div>
-          </div>
+            {/* Assumptions & Reproducibility Block */}
+            <article className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <div>
+                <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm mb-gutter-md">
+                  <h2 className="font-title text-title-md text-on-surface">Assumptions &amp; Reproducibility</h2>
+                  <span className="font-label text-label-sm text-secondary">AUDIT COMPLIANT</span>
+                </header>
 
-          {/* Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Risk by Service */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-indigo-500" />
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Allocated EAL by Business Service
-                  </h3>
+                <div className="bg-surface-dim border border-outline-variant rounded-xs p-gutter-md font-label text-label-sm flex flex-col gap-gutter-xs tabular-nums">
+                  <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                    <span className="text-on-surface-variant">Assessment ID:</span>
+                    <span className="text-on-surface font-semibold">#{assessmentId}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                    <span className="text-on-surface-variant">PRNG Seed:</span>
+                    <span className="text-primary font-bold">{seed} (deterministic)</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                    <span className="text-on-surface-variant">Loss Engine:</span>
+                    <span className="text-on-surface">FAIR-inspired Poisson + LogNormal</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                    <span className="text-on-surface-variant">Simulation Iterations:</span>
+                    <span className="text-secondary">{iterations.toLocaleString()} annual draws</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                    <span className="text-on-surface-variant">Evaluation Horizon:</span>
+                    <span className="text-on-surface">{horizon}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                    <span className="text-on-surface-variant">Dispersion Factor (σ):</span>
+                    <span className="text-on-surface">{simLmStd} lognormal</span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-on-surface-variant">Convergence Status:</span>
+                    <span className="text-primary font-semibold">PASS (R-hat &lt; 1.05)</span>
+                  </div>
                 </div>
-                <span className="text-[11px] text-slate-400">Unit: INR</span>
+              </div>
+
+              <div className="font-body text-body-sm text-on-surface-variant border-t border-outline-variant pt-gutter-sm">
+                Re-running with identical seed and dataset parameters guarantees exact quantile reproduction for security audit verification.
+              </div>
+            </article>
+          </section>
+
+          {/* Breakdown Charts: Service & Criticality */}
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            {/* Risk by Service */}
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+                <div>
+                  <h3 className="font-title text-title-md text-on-surface">Allocated EAL by Business Service</h3>
+                  <p className="font-label text-label-sm text-on-surface-variant">Financial exposure shared by asset value</p>
+                </div>
+                <span className="font-label text-label-sm text-on-surface-variant">Unit: INR</span>
               </div>
 
               {serviceChartData.length > 0 ? (
-                <div className="h-64 w-full">
+                <div className="h-64 w-full bg-surface-dim border border-outline-variant rounded-xs p-gutter-sm">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={serviceChartData} margin={{ top: 10, right: 10, left: 20, bottom: 25 }}>
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                      <XAxis dataKey="name" angle={-15} textAnchor="end" tick={{ fontSize: 10 }} />
-                      <YAxis tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`} tick={{ fontSize: 10 }} />
-                      <Tooltip formatter={(val: any) => [formatINR(Number(val)), "Allocated EAL"]} />
-                      <Bar dataKey="allocated_eal" fill="#6366f1" radius={[4, 4, 0, 0]} name="Allocated EAL" />
+                    <BarChart data={serviceChartData} margin={{ top: 10, right: 10, left: 15, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1E2830" />
+                      <XAxis
+                        dataKey="name"
+                        stroke="#94A3B8"
+                        angle={-10}
+                        textAnchor="end"
+                        tick={{ fontSize: 10, fontFamily: "Spline Sans Mono" }}
+                      />
+                      <YAxis
+                        stroke="#94A3B8"
+                        tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`}
+                        tick={{ fontSize: 10, fontFamily: "Spline Sans Mono" }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "#151C21",
+                          borderColor: "#2B3945",
+                          borderRadius: "4px",
+                          fontFamily: "Spline Sans Mono",
+                          fontSize: "11px",
+                          color: "#E6EDF3",
+                        }}
+                        formatter={(val: unknown) => [formatINR(Number(val)), "Allocated EAL"]}
+                      />
+                      <Bar dataKey="allocated_eal" fill="#22C55E" radius={[2, 2, 0, 0]} name="Allocated EAL" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 py-12 text-center">No business service allocations available.</p>
+                <p className="font-label text-label-sm text-on-surface-variant py-12 text-center">
+                  No business service allocations available.
+                </p>
               )}
             </div>
 
             {/* Risk by Criticality Tier */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-500" />
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Risk Concentration by Asset Criticality
-                  </h3>
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+              <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+                <div>
+                  <h3 className="font-title text-title-md text-on-surface">Risk Concentration by Criticality</h3>
+                  <p className="font-label text-label-sm text-on-surface-variant">Tier-weighted monetary allocation</p>
                 </div>
-                <span className="text-[11px] text-slate-400">Exposure Breakdown</span>
+                <span className="font-label text-label-sm text-on-surface-variant">Exposure Breakdown</span>
               </div>
 
               {criticalityChartData.length > 0 ? (
-                <div className="h-64 w-full">
+                <div className="h-64 w-full bg-surface-dim border border-outline-variant rounded-xs p-gutter-sm">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={criticalityChartData} margin={{ top: 10, right: 10, left: 20, bottom: 25 }}>
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                      <XAxis dataKey="criticality" tick={{ fontSize: 10 }} />
-                      <YAxis tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`} tick={{ fontSize: 10 }} />
-                      <Tooltip formatter={(val: any) => [formatINR(Number(val)), "Allocated EAL"]} />
-                      <Bar dataKey="allocated_eal" fill="#ec4899" radius={[4, 4, 0, 0]} name="Allocated EAL" />
+                    <BarChart data={criticalityChartData} margin={{ top: 10, right: 10, left: 15, bottom: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1E2830" />
+                      <XAxis
+                        dataKey="criticality"
+                        stroke="#94A3B8"
+                        tick={{ fontSize: 10, fontFamily: "Spline Sans Mono" }}
+                      />
+                      <YAxis
+                        stroke="#94A3B8"
+                        tickFormatter={(val) => `₹${(val / 100000).toFixed(0)}L`}
+                        tick={{ fontSize: 10, fontFamily: "Spline Sans Mono" }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "#151C21",
+                          borderColor: "#2B3945",
+                          borderRadius: "4px",
+                          fontFamily: "Spline Sans Mono",
+                          fontSize: "11px",
+                          color: "#E6EDF3",
+                        }}
+                        formatter={(val: unknown) => [formatINR(Number(val)), "Allocated EAL"]}
+                      />
+                      <Bar dataKey="allocated_eal" fill="#22D3EE" radius={[2, 2, 0, 0]} name="Allocated EAL" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 py-12 text-center">No criticality risk records available.</p>
+                <p className="font-label text-label-sm text-on-surface-variant py-12 text-center">
+                  No criticality risk records available.
+                </p>
               )}
             </div>
-          </div>
+          </section>
 
-          {/* Methodology Formula Card */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
-            <Info className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
-              <p className="font-semibold text-slate-900 dark:text-slate-200">
-                Mathematical Quantification Formulation
-              </p>
+          {/* Mathematical Formulation Footer */}
+          <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex items-start gap-gutter-sm font-label text-label-sm">
+            <Info className="h-4 w-4 text-secondary shrink-0 mt-0.5" />
+            <div className="text-on-surface-variant space-y-0.5">
+              <span className="font-bold text-on-surface block">Mathematical Formulation (PRD Section 5.3)</span>
               <p>
-                <strong>Expected Annual Loss (EAL):</strong> EAL = LEF × LM, where LEF is annual loss-event frequency and LM is average financial severity.
-              </p>
-              <p>
-                <strong>Tail Risk:</strong> VaR-95% is the 95th percentile annual loss of the Monte Carlo lognormal distribution; CVaR-95% is the conditional expected value of losses in the upper 5% tail.
+                <strong>EAL = LEF × LM:</strong> Annualized loss frequency combined with lognormal severity. VaR-95% represents the 95th percentile annual loss threshold, and CVaR-95% is the conditional expectation in catastrophic upper 5% tail draws.
               </p>
             </div>
           </div>

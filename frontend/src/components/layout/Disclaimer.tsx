@@ -5,13 +5,12 @@ export function Disclaimer() {
   return (
     <aside
       aria-label="Statutory risk estimation disclaimer"
-      className="bg-slate-900 border-t border-slate-800 text-slate-300 py-2.5 px-4 text-xs font-normal text-center flex items-center justify-center gap-2"
+      className="bg-warning-container border-b border-warning px-gutter-lg py-gutter-xs flex items-center justify-center gap-gutter-sm text-center shrink-0"
     >
-      <Info className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
-      <span>
-        <strong>Notice:</strong> All risk, financial, optimization and framework-coverage outputs are quantitative estimates requiring qualified review. They do not constitute an insurance warranty or absolute loss guarantee.
-      </span>
+      <Info className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
+      <p className="font-label text-label-sm text-on-warning-container">
+        All risk, financial, optimization and framework-coverage outputs are estimates requiring qualified review.
+      </p>
     </aside>
   );
 }
-

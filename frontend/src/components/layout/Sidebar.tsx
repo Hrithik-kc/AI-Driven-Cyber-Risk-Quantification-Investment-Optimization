@@ -6,16 +6,15 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Server,
-  ShieldAlert,
-  TrendingUp,
-  Activity,
-  Calculator,
+  Bug,
+  ChartLine,
+  FlaskConical,
+  Wallet,
   Database,
-  FileCheck2,
+  ShieldCheck,
   History,
-  FileSpreadsheet,
+  FileText,
   BookOpen,
-  Shield,
   X,
 } from "lucide-react";
 
@@ -23,29 +22,36 @@ interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  implemented: boolean;
+  hint: string;
 }
 
 const NAVIGATION_ITEMS: NavItem[] = [
-  { name: "Overview", href: "/overview", icon: LayoutDashboard, implemented: true },
-  { name: "Assets", href: "/assets", icon: Server, implemented: true },
-  { name: "Vulnerabilities", href: "/vulnerabilities", icon: ShieldAlert, implemented: true },
-  { name: "Risk Analysis", href: "/risk-analysis", icon: TrendingUp, implemented: true },
-  { name: "Scenarios and Stress Tests", href: "/scenarios", icon: Activity, implemented: true },
-  { name: "Investments and Remediation", href: "/investments", icon: Calculator, implemented: true },
-  { name: "Data Sources", href: "/data-sources", icon: Database, implemented: true },
-  { name: "Governance Mapping", href: "/governance", icon: FileCheck2, implemented: true },
-  { name: "Assessment History", href: "/history", icon: History, implemented: true },
-  { name: "Reports", href: "/reports", icon: FileSpreadsheet, implemented: true },
-  { name: "Methodology", href: "/methodology", icon: BookOpen, implemented: true },
+  { name: "Overview", href: "/overview", icon: LayoutDashboard, hint: "g o" },
+  { name: "Assets", href: "/assets", icon: Server, hint: "g a" },
+  { name: "Vulnerabilities", href: "/vulnerabilities", icon: Bug, hint: "g v" },
+  { name: "Risk Analysis", href: "/risk-analysis", icon: ChartLine, hint: "g r" },
+  { name: "Scenarios & Stress", href: "/scenarios", icon: FlaskConical, hint: "g s" },
+  { name: "Investments", href: "/investments", icon: Wallet, hint: "g i" },
+  { name: "Data Sources", href: "/data-sources", icon: Database, hint: "g d" },
+  { name: "Governance", href: "/governance", icon: ShieldCheck, hint: "g m" },
+  { name: "History", href: "/history", icon: History, hint: "g h" },
+  { name: "Reports", href: "/reports", icon: FileText, hint: "g p" },
+  { name: "Methodology", href: "/methodology", icon: BookOpen, hint: "g ?" },
 ];
+
+interface SessionMeta {
+  seed?: number | string | null;
+  iterations?: number | null;
+  currency?: string | null;
+}
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  sessionMeta?: SessionMeta;
 }
 
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
+export function Sidebar({ isOpen, onClose, sessionMeta }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -53,91 +59,90 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Mobile Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/60 lg:hidden backdrop-blur-xs"
+          className="fixed inset-0 z-40 bg-surface/80 lg:hidden backdrop-blur-xs"
           onClick={onClose}
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar container */}
-      <nav
-        aria-label="Main Navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-950 text-slate-200 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+      {/* Sidebar Container */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col justify-between w-60 bg-surface-container-low border-r border-outline py-gutter-lg transition-transform duration-surface-enter lg:static lg:translate-x-0 lg:w-60 lg:shrink-0 ${
+          isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
-        {/* Brand header */}
-        <div className="flex h-16 items-center justify-between border-b border-slate-800 px-6">
-          <Link href="/overview" className="flex items-center gap-2.5 font-bold tracking-tight text-white hover:text-indigo-400 transition-colors">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-md">
-              <Shield className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold leading-tight">CyberRisk</span>
-              <span className="text-[10px] text-slate-400 font-mono tracking-wider uppercase">Quantification</span>
-            </div>
-          </Link>
+        {/* Mobile Close Bar */}
+        <div className="flex items-center justify-between px-gutter-md pb-gutter-sm border-b border-outline-variant lg:hidden">
+          <span className="font-label text-label-md text-on-surface font-semibold">
+            [ NAVIGATION ]
+          </span>
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-md"
+            className="p-1 text-on-surface-variant hover:text-on-surface rounded-xs focus:outline-none focus:ring-1 focus:ring-primary"
             aria-label="Close sidebar"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Navigation list */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
+        {/* Navigation List */}
+        <nav
+          aria-label="Primary navigation"
+          className="flex flex-col gap-gutter-xs px-gutter-sm mt-gutter-xs overflow-y-auto"
+        >
           {NAVIGATION_ITEMS.map((item) => {
-            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const isActive =
+              pathname === item.href ||
+              (item.href !== "/overview" && pathname.startsWith(item.href));
             const Icon = item.icon;
 
             return (
               <Link
                 key={item.name}
                 href={item.href}
-                onClick={() => {
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className={`group flex items-center justify-between rounded-md px-3 py-2 text-xs font-medium transition-colors ${
-                  isActive
-                    ? "bg-indigo-600 text-white shadow-xs"
-                    : "text-slate-300 hover:bg-slate-900 hover:text-white"
-                }`}
+                onClick={onClose}
                 aria-current={isActive ? "page" : undefined}
+                className={`flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs font-label text-label-md transition-colors duration-state-change ${
+                  isActive
+                    ? "bg-primary-container border border-primary text-on-primary-container font-semibold"
+                    : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface border border-transparent"
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <Icon
-                    className={`h-4 w-4 shrink-0 transition-colors ${
-                      isActive ? "text-white" : "text-slate-400 group-hover:text-slate-200"
-                    }`}
-                  />
+                <span className="flex items-center gap-gutter-sm">
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{item.name}</span>
-                </div>
-                {!item.implemented && (
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
-                    Planned
-                  </span>
-                )}
+                </span>
+                <span
+                  className={`text-label-sm ${
+                    isActive ? "opacity-90 font-mono" : "opacity-40 font-mono"
+                  }`}
+                >
+                  {item.hint}
+                </span>
               </Link>
             );
           })}
-        </div>
+        </nav>
 
-        {/* System meta footer */}
-        <div className="border-t border-slate-800 p-4 text-[11px] text-slate-400 flex flex-col gap-1">
-          <div className="flex items-center justify-between">
-            <span>Environment</span>
-            <span className="font-mono text-emerald-400">Decision-Support</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>Currency</span>
-            <span className="font-mono text-slate-300">INR (₹)</span>
+        {/* Bottom [ SESSION ] Box (strictly from API) */}
+        <div className="px-gutter-md pt-gutter-lg border-t border-outline-variant">
+          <div className="bg-surface-dim border border-outline-variant rounded-xs p-gutter-sm font-label text-label-sm text-on-surface-variant">
+            <div className="text-primary font-semibold mb-gutter-xs tracking-wider">
+              [ SESSION ]
+            </div>
+            <div className="tabular-nums">
+              Seed: {sessionMeta?.seed != null ? sessionMeta.seed : "not reported by the API"}
+            </div>
+            <div className="tabular-nums">
+              N: {sessionMeta?.iterations != null ? sessionMeta.iterations.toLocaleString() : "not reported by the API"}
+            </div>
+            <div>
+              Currency: {sessionMeta?.currency != null ? sessionMeta.currency : "not reported by the API"}
+            </div>
           </div>
         </div>
-      </nav>
+      </aside>
     </>
   );
 }
-

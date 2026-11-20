@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
-  Activity,
+  Play,
   Flame,
   AlertTriangle,
   ShieldOff,
   Zap,
-  Play,
-  TrendingUp,
-  RefreshCw,
+  Activity,
   Info,
 } from "lucide-react";
 import {
@@ -17,7 +15,6 @@ import {
   StressTestResponse,
   StressedScenarioResult,
 } from "@/lib/api/scenarios";
-import { MetricCard } from "@/components/ui/MetricCard";
 import { DataTable, Column } from "@/components/tables/DataTable";
 import { StateView } from "@/components/status/StateView";
 import { formatINR, formatPercent } from "@/lib/format";
@@ -28,9 +25,13 @@ export default function ScenariosPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Parameter controls
-  const [lef, setLef] = useState<number>(0.35);
-  const [lmMean, setLmMean] = useState<number>(2500000);
-  const [lmStd, setLmStd] = useState<number>(1.2);
+  const [freqMultiplier, setFreqMultiplier] = useState<number>(1.5);
+  const [sevMultiplier, setSevMultiplier] = useState<number>(1.2);
+  const [controlReduction, setControlReduction] = useState<number>(-25);
+
+  const lef = 0.35;
+  const lmMean = 2500000;
+  const lmStd = 1.2;
 
   const executeTests = useCallback(async () => {
     setLoading(true);
@@ -43,10 +44,15 @@ export default function ScenariosPage() {
         iterations: 10000,
         seed: 42,
         scenarios: [
-          { scenario_type: "increased_threat_frequency", frequency_multiplier: 2.0 },
-          { scenario_type: "reduced_control_effectiveness", effectiveness_multiplier: 0.5 },
-          { scenario_type: "increased_loss_severity", severity_multiplier: 1.5 },
-          { scenario_type: "combined_stress", frequency_multiplier: 2.0, severity_multiplier: 1.5, effectiveness_multiplier: 0.5 },
+          { scenario_type: "increased_threat_frequency", frequency_multiplier: freqMultiplier },
+          { scenario_type: "reduced_control_effectiveness", effectiveness_multiplier: Math.max(0.1, 1 + controlReduction / 100) },
+          { scenario_type: "increased_loss_severity", severity_multiplier: sevMultiplier },
+          {
+            scenario_type: "combined_stress",
+            frequency_multiplier: freqMultiplier,
+            severity_multiplier: sevMultiplier,
+            effectiveness_multiplier: Math.max(0.1, 1 + controlReduction / 100),
+          },
           { scenario_type: "control_failure", failed_controls: ["ALL"] },
         ],
       });
@@ -57,12 +63,65 @@ export default function ScenariosPage() {
     } finally {
       setLoading(false);
     }
-  }, [lef, lmMean, lmStd]);
+  }, [lef, lmMean, lmStd, freqMultiplier, sevMultiplier, controlReduction]);
 
-  // Run on mount once
-  React.useEffect(() => {
-    executeTests();
-  }, [executeTests]);
+  useEffect(() => {
+    let ignore = false;
+
+    async function init() {
+      try {
+        const res = await runStressTests({
+          lef: 0.35,
+          lm_mean: 2500000,
+          lm_std: 1.2,
+          iterations: 10000,
+          seed: 42,
+          scenarios: [
+            { scenario_type: "increased_threat_frequency", frequency_multiplier: 2.0 },
+            { scenario_type: "reduced_control_effectiveness", effectiveness_multiplier: 0.5 },
+            { scenario_type: "increased_loss_severity", severity_multiplier: 1.5 },
+            { scenario_type: "combined_stress", frequency_multiplier: 2.0, severity_multiplier: 1.5, effectiveness_multiplier: 0.5 },
+            { scenario_type: "control_failure", failed_controls: ["ALL"] },
+          ],
+        });
+        if (!ignore) {
+          setResults(res);
+        }
+      } catch {
+        // Initial silent error handled by user clicking run
+      }
+    }
+
+    void init();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const applyPreset = (preset: "2x_freq" | "half_controls" | "severe_loss" | "combined" | "reset") => {
+    if (preset === "2x_freq") {
+      setFreqMultiplier(2.0);
+      setSevMultiplier(1.0);
+      setControlReduction(0);
+    } else if (preset === "half_controls") {
+      setFreqMultiplier(1.0);
+      setSevMultiplier(1.0);
+      setControlReduction(-50);
+    } else if (preset === "severe_loss") {
+      setFreqMultiplier(1.0);
+      setSevMultiplier(1.8);
+      setControlReduction(0);
+    } else if (preset === "combined") {
+      setFreqMultiplier(2.0);
+      setSevMultiplier(1.5);
+      setControlReduction(-50);
+    } else if (preset === "reset") {
+      setFreqMultiplier(1.0);
+      setSevMultiplier(1.0);
+      setControlReduction(0);
+    }
+  };
 
   const columns: Column<StressedScenarioResult>[] = [
     {
@@ -71,29 +130,29 @@ export default function ScenariosPage() {
       sortable: true,
       render: (row) => (
         <div>
-          <div className="font-semibold text-slate-900 dark:text-white">{row.name}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">{row.description}</div>
+          <div className="font-bold text-on-surface">{row.name}</div>
+          <div className="text-[11px] text-on-surface-variant font-label">{row.description}</div>
         </div>
       ),
     },
     {
       key: "stressed_metrics.eal",
-      header: "Stressed EAL",
+      header: "Stressed EAL (INR)",
       sortable: true,
       align: "right",
       render: (row) => (
-        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+        <span className="font-label tabular-nums font-bold text-on-surface">
           {formatINR(row.stressed_metrics.eal)}
         </span>
       ),
     },
     {
       key: "stressed_metrics.var_95",
-      header: "Stressed VaR-95",
+      header: "Stressed VaR-95%",
       sortable: true,
       align: "right",
       render: (row) => (
-        <span className="font-mono text-slate-700 dark:text-slate-300">
+        <span className="font-label tabular-nums text-on-surface-variant">
           {formatINR(row.stressed_metrics.var_95)}
         </span>
       ),
@@ -106,7 +165,7 @@ export default function ScenariosPage() {
       render: (row) => {
         const delta = row.absolute_changes.delta_eal;
         return (
-          <span className="font-mono font-medium text-rose-600 dark:text-rose-400">
+          <span className="font-label tabular-nums font-bold text-error">
             +{formatINR(delta)}
           </span>
         );
@@ -120,7 +179,7 @@ export default function ScenariosPage() {
       render: (row) => {
         const pct = row.percentage_changes.pct_change_eal;
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+          <span className="px-gutter-xs py-gutter-xs rounded-xs font-label text-label-sm border bg-error-container text-on-error-container border-error font-bold">
             +{formatPercent(pct, 1)}
           </span>
         );
@@ -128,118 +187,311 @@ export default function ScenariosPage() {
     },
   ];
 
+  // Compute Tornado deltas
+  const controlFailureDelta = results?.scenarios.find((s) => s.scenario_type === "reduced_control_effectiveness")?.absolute_changes.delta_eal ?? 0;
+  const freqDelta = results?.scenarios.find((s) => s.scenario_type === "increased_threat_frequency")?.absolute_changes.delta_eal ?? 0;
+  const severityDelta = results?.scenarios.find((s) => s.scenario_type === "increased_loss_severity")?.absolute_changes.delta_eal ?? 0;
+  const maxDelta = Math.max(1, controlFailureDelta, freqDelta, severityDelta);
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+    <div className="flex flex-col gap-gutter-xl min-w-0">
+      {/* Title & Action */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline pb-gutter-md">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Scenarios & Stress Testing Suite
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Simulate adverse threat spikes, control degradation, and fat-tail losses (FR-12 & FR-27).
+          <h1 className="font-headline text-headline-lg text-on-surface">Scenarios &amp; Stress Tests</h1>
+          <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+            Perturb threat frequency, loss magnitude, and control effectiveness to test tail resilience.
           </p>
         </div>
+
         <button
+          type="button"
           onClick={executeTests}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-md disabled:opacity-50 transition-colors"
+          className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-lg border border-primary hover:bg-on-primary-container disabled:opacity-50 transition-colors"
         >
-          <Play className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          {loading ? "Simulating Suite..." : "Run Stress Suite"}
+          <Play className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          <span>{loading ? "$ simulating suite..." : "$ run stress test"}</span>
         </button>
       </div>
 
-      {/* Preset Scenarios Description */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100 mb-1">
-            <Flame className="h-4 w-4 text-rose-500" />
-            2x Threat Rate
-          </div>
-          <p className="text-[11px] text-slate-500">Doubles annual frequency of loss events.</p>
-        </div>
+      {/* Parameter Builder & Tornado Sensitivity Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+        {/* Scenario Parameter Builder (2 cols) */}
+        <section className="lg:col-span-2 bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <div>
+            <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm mb-gutter-md">
+              <h2 className="font-title text-title-md text-on-surface">Scenario Parameter Builder</h2>
+              <span className="font-label text-label-sm text-secondary">FAIR DISTRIBUTION PERTURBATION</span>
+            </div>
 
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100 mb-1">
-            <ShieldOff className="h-4 w-4 text-amber-500" />
-            -50% Control Efficacy
-          </div>
-          <p className="text-[11px] text-slate-500">Halves risk mitigation of installed controls.</p>
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg font-label text-label-sm">
+              {/* Frequency Multiplier */}
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="flex justify-between">
+                  <span className="text-on-surface-variant">Attack Frequency</span>
+                  <span className="text-warning font-bold tabular-nums">{freqMultiplier.toFixed(2)}x</span>
+                </span>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="3.0"
+                  step="0.1"
+                  value={freqMultiplier}
+                  onChange={(e) => setFreqMultiplier(parseFloat(e.target.value))}
+                  className="accent-primary cursor-pointer"
+                />
+                <span className="text-[10px] text-on-surface-variant">Poisson arrival rate multiplier</span>
+              </label>
 
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100 mb-1">
-            <AlertTriangle className="h-4 w-4 text-orange-500" />
-            1.5x Loss Severity
-          </div>
-          <p className="text-[11px] text-slate-500">50% higher cost per compromise incident.</p>
-        </div>
+              {/* Loss Magnitude Multiplier */}
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="flex justify-between">
+                  <span className="text-on-surface-variant">Loss Magnitude</span>
+                  <span className="text-on-surface font-bold tabular-nums">{sevMultiplier.toFixed(2)}x</span>
+                </span>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="3.0"
+                  step="0.1"
+                  value={sevMultiplier}
+                  onChange={(e) => setSevMultiplier(parseFloat(e.target.value))}
+                  className="accent-primary cursor-pointer"
+                />
+                <span className="text-[10px] text-on-surface-variant">Cost per compromise inflation factor</span>
+              </label>
 
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100 mb-1">
-            <Zap className="h-4 w-4 text-purple-500" />
-            Combined Adverse
+              {/* Control Effectiveness */}
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="flex justify-between">
+                  <span className="text-on-surface-variant">Control Efficacy</span>
+                  <span className={`font-bold tabular-nums ${controlReduction < 0 ? "text-error" : "text-primary"}`}>
+                    {controlReduction > 0 ? `+${controlReduction}%` : `${controlReduction}%`}
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min="-50"
+                  max="50"
+                  step="5"
+                  value={controlReduction}
+                  onChange={(e) => setControlReduction(parseInt(e.target.value))}
+                  className="accent-primary cursor-pointer"
+                />
+                <span className="text-[10px] text-on-surface-variant">Degradation or hardening delta</span>
+              </label>
+            </div>
           </div>
-          <p className="text-[11px] text-slate-500">Simultaneous frequency, severity & control shock.</p>
-        </div>
 
-        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100 mb-1">
-            <Activity className="h-4 w-4 text-red-500" />
-            Control Outage
+          {/* Stress Presets Buttons */}
+          <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-md border-t border-outline-variant font-label text-label-sm">
+            <span className="text-on-surface-variant">Stress Presets:</span>
+            <button
+              type="button"
+              onClick={() => applyPreset("2x_freq")}
+              className="px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container border border-warning hover:bg-warning-container/80 transition-colors"
+            >
+              2x Attack Frequency
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset("half_controls")}
+              className="px-gutter-sm py-gutter-xs rounded-xs bg-error-container text-on-error-container border border-error hover:bg-error-container/80 transition-colors"
+            >
+              -50% Control Efficacy
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset("severe_loss")}
+              className="px-gutter-sm py-gutter-xs rounded-xs bg-secondary-container text-on-secondary-container border border-secondary hover:bg-secondary-container/80 transition-colors"
+            >
+              1.8x Severe Loss
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset("combined")}
+              className="px-gutter-sm py-gutter-xs rounded-xs bg-surface-container text-on-surface border border-outline hover:border-primary transition-colors"
+            >
+              Combined Adverse
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset("reset")}
+              className="px-gutter-sm py-gutter-xs rounded-xs bg-surface-dim text-on-surface-variant border border-outline hover:text-on-surface transition-colors"
+            >
+              Reset Baseline
+            </button>
           </div>
-          <p className="text-[11px] text-slate-500">Zero control mitigation baseline comparison.</p>
-        </div>
+        </section>
+
+        {/* Stress Sensitivity (Tornado) (1 col) */}
+        <section className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div>
+            <div className="border-b border-outline-variant pb-gutter-sm mb-gutter-xs">
+              <h2 className="font-title text-title-md text-on-surface">Stress Sensitivity (Tornado)</h2>
+              <p className="font-label text-label-sm text-on-surface-variant">Delta EAL (INR) per stress condition</p>
+            </div>
+
+            <div className="bg-surface-dim border border-outline-variant rounded-xs p-gutter-md flex flex-col gap-gutter-sm font-label text-label-sm tabular-nums mt-gutter-sm">
+              <div>
+                <div className="flex justify-between">
+                  <span>-50% Controls</span>
+                  <span className="text-error font-bold">+{formatINR(controlFailureDelta)}</span>
+                </div>
+                <div className="w-full bg-surface-container h-2.5 rounded-xs mt-gutter-xs overflow-hidden">
+                  <div
+                    className="bg-error h-2.5 transition-all"
+                    style={{ width: `${Math.min(100, Math.max(10, (controlFailureDelta / maxDelta) * 100))}%` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between">
+                  <span>2x Frequency</span>
+                  <span className="text-warning font-bold">+{formatINR(freqDelta)}</span>
+                </div>
+                <div className="w-full bg-surface-container h-2.5 rounded-xs mt-gutter-xs overflow-hidden">
+                  <div
+                    className="bg-warning h-2.5 transition-all"
+                    style={{ width: `${Math.min(100, Math.max(10, (freqDelta / maxDelta) * 100))}%` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between">
+                  <span>1.8x Loss Severity</span>
+                  <span className="text-secondary font-bold">+{formatINR(severityDelta)}</span>
+                </div>
+                <div className="w-full bg-surface-container h-2.5 rounded-xs mt-gutter-xs overflow-hidden">
+                  <div
+                    className="bg-secondary h-2.5 transition-all"
+                    style={{ width: `${Math.min(100, Math.max(10, (severityDelta / maxDelta) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p className="font-body text-body-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs">
+            Summary: Control degradation creates the largest tail-loss swing, followed by threat frequency surges.
+          </p>
+        </section>
       </div>
 
-      {/* Main Results */}
+      {/* Preset Condition Explanations Strip */}
+      <section aria-label="Stress Presets Overview" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-gutter-md">
+        <div className="p-gutter-md rounded-sm border border-outline bg-surface-container-low font-label text-label-sm">
+          <div className="flex items-center gap-1.5 font-bold text-on-surface mb-1">
+            <Flame className="h-4 w-4 text-warning" />
+            2x Threat Rate
+          </div>
+          <p className="text-[11px] text-on-surface-variant font-body">Doubles annual frequency of compromise events.</p>
+        </div>
+
+        <div className="p-gutter-md rounded-sm border border-outline bg-surface-container-low font-label text-label-sm">
+          <div className="flex items-center gap-1.5 font-bold text-on-surface mb-1">
+            <ShieldOff className="h-4 w-4 text-error" />
+            -50% Control Efficacy
+          </div>
+          <p className="text-[11px] text-on-surface-variant font-body">Halves risk mitigation power of installed controls.</p>
+        </div>
+
+        <div className="p-gutter-md rounded-sm border border-outline bg-surface-container-low font-label text-label-sm">
+          <div className="flex items-center gap-1.5 font-bold text-on-surface mb-1">
+            <AlertTriangle className="h-4 w-4 text-secondary" />
+            1.5x Loss Severity
+          </div>
+          <p className="text-[11px] text-on-surface-variant font-body">50% higher cost per compromise incident.</p>
+        </div>
+
+        <div className="p-gutter-md rounded-sm border border-outline bg-surface-container-low font-label text-label-sm">
+          <div className="flex items-center gap-1.5 font-bold text-on-surface mb-1">
+            <Zap className="h-4 w-4 text-tertiary" />
+            Combined Adverse
+          </div>
+          <p className="text-[11px] text-on-surface-variant font-body">Simultaneous frequency, severity &amp; control shock.</p>
+        </div>
+
+        <div className="p-gutter-md rounded-sm border border-outline bg-surface-container-low font-label text-label-sm">
+          <div className="flex items-center gap-1.5 font-bold text-on-surface mb-1">
+            <Activity className="h-4 w-4 text-error" />
+            Control Outage
+          </div>
+          <p className="text-[11px] text-on-surface-variant font-body">Zero control mitigation baseline comparison.</p>
+        </div>
+      </section>
+
+      {/* Main Results Table */}
       {loading ? (
         <StateView state="loading" message="Executing 50,000 Monte Carlo draws across 5 stress scenarios..." />
       ) : error ? (
         <StateView state="error" message={error} onRetry={executeTests} />
       ) : results ? (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-gutter-lg">
           {/* Summary Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <MetricCard
-              title="Baseline EAL"
-              value={formatINR(results.baseline_metrics.eal)}
-              subtitle="Current operational condition"
-              dataLabel="simulated"
-            />
-            <MetricCard
-              title="Max Stressed Increase"
-              value={`+${formatINR(results.summary.max_eal_increase)}`}
-              subtitle="Worst-case delta above baseline"
-              dataLabel="simulated"
-            />
-            <MetricCard
-              title="Worst Case Scenario"
-              value={results.summary.worst_case_scenario?.scenario_type.replace(/_/g, " ").toUpperCase() || "N/A"}
-              subtitle="Most severe financial impact"
-              dataLabel="simulated"
-            />
-          </div>
+          <section aria-label="Stress Suite Key Indicators" className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg">
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase">BASELINE EAL</span>
+              <span className="font-display text-display-lg text-primary tabular-nums">
+                {formatINR(results.baseline_metrics.eal)}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs">
+                Current operational baseline condition
+              </span>
+            </div>
 
-          {/* Table */}
-          <DataTable
-            data={results.scenarios}
-            columns={columns}
-            keyExtractor={(row) => row.scenario_type}
-            pageSize={10}
-            caption="Stress testing scenario evaluation"
-          />
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase">MAX STRESSED INCREASE</span>
+              <span className="font-display text-display-lg text-error tabular-nums">
+                +{formatINR(results.summary.max_eal_increase)}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs">
+                Worst-case delta above baseline
+              </span>
+            </div>
 
-          {/* Explanation note */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
-            <Info className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
-              <p className="font-semibold text-slate-900 dark:text-slate-200">
-                Stress Testing Methodology (PRD Section 5.8)
-              </p>
+            <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs">
+              <span className="font-label text-label-sm text-on-surface-variant uppercase">WORST CASE SCENARIO</span>
+              <span className="font-headline text-headline-lg text-warning uppercase truncate">
+                {results.summary.worst_case_scenario?.scenario_type.replace(/_/g, " ") || "N/A"}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs">
+                Most severe catastrophic financial impact
+              </span>
+            </div>
+          </section>
+
+          {/* Baseline vs Scenario Comparison Table */}
+          <section className="bg-surface-container-low border border-outline rounded-sm overflow-hidden flex flex-col justify-between">
+            <div className="px-gutter-lg py-gutter-md border-b border-outline flex items-center justify-between">
+              <div>
+                <h2 className="font-title text-title-md text-on-surface">Baseline vs Scenario Comparison (INR)</h2>
+                <p className="font-label text-label-sm text-on-surface-variant">Simulated under adverse distribution shocks</p>
+              </div>
+              <span className="px-gutter-xs py-gutter-xs rounded-xs bg-surface-dim border border-outline font-label text-label-sm text-on-surface-variant">
+                SIMULATED
+              </span>
+            </div>
+
+            <DataTable
+              data={results.scenarios}
+              columns={columns}
+              keyExtractor={(row) => row.scenario_type}
+              pageSize={10}
+              caption="Stress testing scenario evaluation"
+            />
+          </section>
+
+          {/* Methodology Card */}
+          <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex items-start gap-gutter-sm font-label text-label-sm">
+            <Info className="h-4 w-4 text-secondary shrink-0 mt-0.5" />
+            <div className="text-on-surface-variant space-y-0.5">
+              <span className="font-bold text-on-surface block">Stress Testing Methodology (PRD Section 5.8)</span>
               <p>
-                Stress tests systematically alter underlying probability distributions (Poisson rate and lognormal parameterization) to expose tail risk vulnerabilities and test capital reserves under extreme conditions without code alteration.
+                Stress tests systematically perturb underlying probability distributions (Poisson rate and lognormal parameterization) to expose tail risk vulnerabilities and test capital reserves under extreme conditions without modifying database state.
               </p>
             </div>
           </div>
@@ -248,7 +500,7 @@ export default function ScenariosPage() {
         <StateView
           state="empty"
           title="No stress test results yet"
-          message="Click 'Run Stress Suite' to evaluate the standard scenarios."
+          message="Click '$ run stress test' above to evaluate standard adverse scenarios."
         />
       )}
     </div>

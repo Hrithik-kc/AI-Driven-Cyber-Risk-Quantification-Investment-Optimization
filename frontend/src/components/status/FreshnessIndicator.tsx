@@ -16,8 +16,8 @@ export function FreshnessIndicator({
 }: FreshnessIndicatorProps) {
   if (!timestamp) {
     return (
-      <span className="inline-flex items-center text-xs text-slate-500 gap-1.5">
-        <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
+      <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-surface-variant">
+        <span className="h-1.5 w-1.5 rounded-full bg-on-surface-variant" aria-hidden="true" />
         <span>No sync recorded</span>
       </span>
     );
@@ -28,35 +28,46 @@ export function FreshnessIndicator({
   const diffHours = (now.getTime() - syncDate.getTime()) / (1000 * 60 * 60);
   const isStale = diffHours > thresholdHours;
 
-  let dotColor = "bg-emerald-500";
-  let statusText = "Fresh";
+  let dotColor = "bg-primary";
+  let statusBadge = (
+    <span className="px-gutter-xs py-0.5 rounded-xs bg-primary-container text-on-primary-container border border-primary text-[10px] font-semibold">
+      FRESH
+    </span>
+  );
 
   if (sourceStatus === "error" || sourceStatus === "unavailable") {
-    dotColor = "bg-rose-500";
-    statusText = "Error";
+    dotColor = "bg-error";
+    statusBadge = (
+      <span className="px-gutter-xs py-0.5 rounded-xs bg-error-container text-on-error-container border border-error text-[10px] font-semibold">
+        ERROR
+      </span>
+    );
   } else if (isStale) {
-    dotColor = "bg-amber-500";
-    statusText = `Stale (> ${thresholdHours}h)`;
+    dotColor = "bg-warning";
+    statusBadge = (
+      <span className="px-gutter-xs py-0.5 rounded-xs bg-warning-container text-on-warning-container border border-warning text-[10px] font-semibold">
+        STALE (&gt;{thresholdHours}h)
+      </span>
+    );
   } else if (sourceStatus === "simulated") {
-    dotColor = "bg-blue-500";
-    statusText = "Simulated";
+    dotColor = "bg-secondary";
+    statusBadge = (
+      <span className="px-gutter-xs py-0.5 rounded-xs bg-secondary-container text-on-secondary-container border border-secondary text-[10px] font-semibold">
+        SIMULATED
+      </span>
+    );
   }
 
   return (
     <div
-      className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"
-      title={`${label}: ${formatDate(timestamp)} (${statusText})`}
+      className="inline-flex items-center gap-gutter-sm font-label text-label-sm text-on-surface"
+      title={`${label}: ${formatDate(timestamp)}`}
     >
       <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden="true" />
-      <span>
-        {label}: <time dateTime={timestamp}>{formatDate(timestamp)}</time>
+      <span className="text-on-surface-variant">
+        {label}: <time dateTime={timestamp} className="text-on-surface">{formatDate(timestamp)}</time>
       </span>
-      {isStale && (
-        <span className="rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 px-1.5 py-0.2 font-medium">
-          Stale
-        </span>
-      )}
+      {statusBadge}
     </div>
   );
 }
-

@@ -12,9 +12,12 @@ export interface MethodologyCatalogResponse {
 }
 
 export interface MethodologyDetailResponse {
-  section: string;
+  section_key?: string;
+  section?: string;
   title: string;
-  content: string;
+  description?: string;
+  content?: string;
+  content_markdown?: string;
   disclaimer?: string;
 }
 
