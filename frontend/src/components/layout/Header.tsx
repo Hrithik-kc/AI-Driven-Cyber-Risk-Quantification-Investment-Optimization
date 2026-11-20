@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, Tag, Clock, EyeOff } from "lucide-react";
+import { Menu, Search, Tag, Clock, EyeOff, User, LogOut } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 
 interface HeaderProps {
   onMenuToggle?: () => void;
@@ -23,6 +25,7 @@ export function Header({
 }: HeaderProps) {
   const pathname = usePathname();
   const routeSegment = pathname === "/" ? "overview" : pathname.replace(/^\//, "");
+  const { user, logout } = useAuth();
 
   const [legendOpen, setLegendOpen] = useState(false);
   const [reduceEffects, setReduceEffects] = useState(false);
@@ -227,6 +230,32 @@ export function Header({
           >
             ?
           </button>
+
+          {/* User Account / Session Chip & Logout */}
+          {user ? (
+            <div className="flex items-center gap-1.5 pl-1.5 border-l border-outline-variant">
+              <span className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-xs bg-surface-container border border-outline font-label text-label-xs text-on-surface-variant">
+                <User className="h-3 w-3 text-primary" />
+                <span className="font-semibold text-on-surface">{user.role}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="p-1.5 rounded-xs bg-surface-container border border-outline hover:border-error text-on-surface-variant hover:text-error transition-colors"
+                title="Log out"
+                aria-label="Log out"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xs bg-primary text-on-primary font-label text-label-xs font-semibold hover:bg-primary/90"
+            >
+              Sign In
+            </Link>
+          )}
         </div>
       </header>
 

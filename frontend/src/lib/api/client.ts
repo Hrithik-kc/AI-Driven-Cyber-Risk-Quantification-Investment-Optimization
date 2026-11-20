@@ -37,6 +37,23 @@ export async function apiClient<T>(
     headers.set("Accept", "application/json");
   }
 
+  // Automatically attach Authorization and X-Tenant-ID headers from client session if available
+  if (typeof window !== "undefined") {
+    const token =
+      localStorage.getItem("cyberrisk_access_token") ||
+      sessionStorage.getItem("cyberrisk_access_token");
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const tenantId =
+      localStorage.getItem("cyberrisk_tenant_id") ||
+      sessionStorage.getItem("cyberrisk_tenant_id");
+    if (tenantId && !headers.has("X-Tenant-ID")) {
+      headers.set("X-Tenant-ID", tenantId);
+    }
+  }
+
   try {
     const response = await fetch(url, {
       ...options,

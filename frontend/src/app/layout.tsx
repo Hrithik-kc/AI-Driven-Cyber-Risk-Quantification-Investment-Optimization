@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
   title: "CyberRisk Terminal — Decision Support System",
@@ -22,7 +23,7 @@ export default function RootLayout({
           Skip to content
         </a>
         <div className="scanline-overlay fixed inset-0 z-50 pointer-events-none" aria-hidden="true" />
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

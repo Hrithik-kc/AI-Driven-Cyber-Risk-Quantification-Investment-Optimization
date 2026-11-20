@@ -49,10 +49,14 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   sessionMeta?: SessionMeta;
+  userRole?: string;
 }
 
-export function Sidebar({ isOpen, onClose, sessionMeta }: SidebarProps) {
+export function Sidebar({ isOpen, onClose, sessionMeta, userRole }: SidebarProps) {
   const pathname = usePathname();
+
+  const isAdmin = userRole === "super_admin" || userRole === "admin";
+  const isSuper = userRole === "super_admin";
 
   return (
     <>
@@ -123,6 +127,32 @@ export function Sidebar({ isOpen, onClose, sessionMeta }: SidebarProps) {
               </Link>
             );
           })}
+
+          {isAdmin && (
+            <div className="pt-2 mt-2 border-t border-outline-variant">
+              <span className="px-gutter-sm font-label text-[10px] text-on-surface-variant uppercase tracking-wider">
+                Administration
+              </span>
+              <div className="flex flex-col gap-1 mt-1">
+                {isSuper && (
+                  <Link
+                    href="/admin/super"
+                    onClick={onClose}
+                    className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs font-label text-label-sm text-primary hover:bg-surface-container"
+                  >
+                    <span>⚡ Super Admin Portal</span>
+                  </Link>
+                )}
+                <Link
+                  href="/admin/org"
+                  onClick={onClose}
+                  className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs font-label text-label-sm text-secondary hover:bg-surface-container"
+                >
+                  <span>🏢 Org Admin Portal</span>
+                </Link>
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* Bottom [ SESSION ] Box (strictly from API) */}

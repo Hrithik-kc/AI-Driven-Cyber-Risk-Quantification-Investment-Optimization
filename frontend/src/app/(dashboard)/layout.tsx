@@ -12,6 +12,7 @@ import { getOverviewDashboard, getExecutiveDashboard } from "@/lib/api/dashboard
 import { listDatasets } from "@/lib/api/data";
 import { apiClient } from "@/lib/api/client";
 import { DataLabel } from "@/lib/types/api";
+import { useAuth } from "@/lib/auth-context";
 
 export default function DashboardLayout({
   children,
@@ -19,6 +20,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -222,6 +224,7 @@ export default function DashboardLayout({
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           sessionMeta={sessionMeta}
+          userRole={user?.role}
         />
 
         <main id="main-content" className="flex-1 flex flex-col p-gutter-lg sm:p-gutter-xl min-w-0 overflow-y-auto">
