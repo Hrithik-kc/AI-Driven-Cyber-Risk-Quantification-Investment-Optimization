@@ -1,24 +1,40 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { apiClient } from "@/lib/api/client";
-import { Building, Users, Webhook, ShieldCheck, Plus, RefreshCw, LogOut } from "lucide-react";
+import {
+  Building,
+  Users,
+  Webhook,
+  ShieldCheck,
+  Plus,
+  RefreshCw,
+  LogOut,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react";
 
 interface TenantUser {
+  membership_id?: string;
   user_id: string;
   email: string;
   full_name: string;
-  role: string;
+  global_role?: string;
+  role?: string;
   tenant_role: string;
-  is_active: boolean;
+  joined_at?: string;
+  is_active?: boolean;
 }
 
 interface WebhookItem {
-  id: number;
-  url: string;
-  events: string[];
+  webhook_id?: string;
+  id?: number | string;
+  name?: string;
+  target_url?: string;
+  url?: string;
+  events: string[] | string;
   is_active: boolean;
   created_at: string;
 }
@@ -28,7 +44,9 @@ export default function OrgAdminPage() {
   const [members, setMembers] = useState<TenantUser[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [message, setMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // New member inputs
   const [memberEmail, setMemberEmail] = useState("");
@@ -40,22 +58,65 @@ export default function OrgAdminPage() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
 
+  // Calculate actual statistics from tenant members list
+  const roleDistribution = useMemo(() => {
+    const counts: Record<string, number> = {
+      admin: 0,
+      security_analyst: 0,
+      risk_manager: 0,
+      viewer: 0,
+    };
+    members.forEach((m) => {
+      const r = m.tenant_role || m.role || m.global_role || "viewer";
+      counts[r] = (counts[r] || 0) + 1;
+    });
+    return counts;
+  }, [members]);
+
   const fetchData = async () => {
     setIsLoading(true);
+    setErrorMessage(null);
     try {
+      const activeTenant = tenantId || "default";
+
       const [membersRes, webhooksRes] = await Promise.allSettled([
-        apiClient<TenantUser[]>(`api/v1/tenants/${tenantId}/users`),
-        apiClient<{ webhooks: WebhookItem[] }>("api/v1/webhooks"),
+        apiClient<{ tenant_id: string; members: TenantUser[] } | TenantUser[]>(
+          `api/v1/tenants/${activeTenant}/users`
+        ),
+        apiClient<{ webhooks?: WebhookItem[]; total?: number } | WebhookItem[]>(
+          "api/v1/webhooks"
+        ),
       ]);
 
-      if (membersRes.status === "fulfilled" && Array.isArray(membersRes.value)) {
-        setMembers(membersRes.value);
+      // Normalize members response
+      if (membersRes.status === "fulfilled" && membersRes.value) {
+        const val = membersRes.value;
+        if (Array.isArray(val)) {
+          setMembers(val);
+        } else if ("members" in val && Array.isArray(val.members)) {
+          setMembers(val.members);
+        } else {
+          setMembers([]);
+        }
+      } else if (membersRes.status === "rejected") {
+        setErrorMessage("Failed to load organization members.");
       }
-      if (webhooksRes.status === "fulfilled" && webhooksRes.value?.webhooks) {
-        setWebhooks(webhooksRes.value.webhooks);
+
+      // Normalize webhooks response
+      if (webhooksRes.status === "fulfilled" && webhooksRes.value) {
+        const val = webhooksRes.value;
+        if (Array.isArray(val)) {
+          setWebhooks(val);
+        } else if ("webhooks" in val && Array.isArray(val.webhooks)) {
+          setWebhooks(val.webhooks);
+        } else {
+          setWebhooks([]);
+        }
       }
-    } catch {
-      // Graceful fallback
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setErrorMessage(err.message);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -67,41 +128,67 @@ export default function OrgAdminPage() {
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!memberEmail) return;
+    setSuccessMessage(null);
+    setErrorMessage(null);
 
+    const emailTrimmed = memberEmail.trim();
+    if (!emailTrimmed) {
+      setErrorMessage("Please provide a valid email address.");
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      // 1. Create or ensure user
+      const activeTenant = tenantId || "default";
+
+      // 1. Create or ensure user with active tenant association
       await apiClient("api/v1/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: memberEmail,
+          email: emailTrimmed,
           password: memberPassword,
-          full_name: memberName || "Organization Member",
+          full_name: memberName.trim() || "Organization Member",
           role: memberRole,
+          tenant_id: activeTenant,
         }),
       });
 
-      setMessage(`User '${memberEmail}' added with role '${memberRole}'.`);
+      // 2. Clear input fields
       setMemberEmail("");
       setMemberName("");
-      fetchData();
+      setMemberPassword("Password123!");
+      setMemberRole("security_analyst");
+
+      // 3. Set success notification
+      setSuccessMessage(`User '${emailTrimmed}' added successfully with role '${memberRole}'.`);
+
+      // 4. Automatically refetch member list and update statistics
+      await fetchData();
     } catch (err: unknown) {
       if (err instanceof Error) {
-        setMessage(`Error: ${err.message}`);
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Failed to provision member. Please verify credentials and role.");
       }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleCreateWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!webhookUrl) return;
+    setSuccessMessage(null);
+    setErrorMessage(null);
 
     try {
       await apiClient("api/v1/webhooks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          name: "Organization Event Webhook",
+          target_url: webhookUrl,
           url: webhookUrl,
           secret: webhookSecret || "secret_key_12345",
           events: ["*"],
@@ -109,13 +196,13 @@ export default function OrgAdminPage() {
         }),
       });
 
-      setMessage(`Webhook for '${webhookUrl}' successfully configured.`);
+      setSuccessMessage(`Webhook for '${webhookUrl}' successfully configured.`);
       setWebhookUrl("");
       setWebhookSecret("");
-      fetchData();
+      await fetchData();
     } catch (err: unknown) {
       if (err instanceof Error) {
-        setMessage(`Error: ${err.message}`);
+        setErrorMessage(err.message);
       }
     }
   };
@@ -142,16 +229,17 @@ export default function OrgAdminPage() {
               {user?.email || "orgadmin@cyberrisk.local"}
             </div>
             <div className="font-mono text-label-xs text-on-surface-variant">
-              TENANT: {tenantId.toUpperCase()}
+              TENANT: {(tenantId || "default").toUpperCase()}
             </div>
           </div>
           <button
             type="button"
             onClick={fetchData}
-            className="p-2 border border-outline rounded-xs bg-surface-container hover:text-primary transition-colors"
-            title="Refresh"
+            disabled={isLoading}
+            className="p-2 border border-outline rounded-xs bg-surface-container hover:text-primary transition-colors disabled:opacity-50"
+            title="Refresh Organization Data"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
           </button>
           <Link
             href="/overview"
@@ -170,39 +258,67 @@ export default function OrgAdminPage() {
         </div>
       </div>
 
-      {message && (
-        <div className="mb-6 p-3 bg-primary-container border border-primary text-on-primary-container rounded-xs font-label text-label-sm">
-          {message}
+      {/* Success Notification */}
+      {successMessage && (
+        <div
+          role="status"
+          className="mb-6 p-3 bg-primary-container border border-primary text-on-primary-container rounded-xs font-label text-label-sm flex items-center gap-2 animate-in fade-in"
+        >
+          <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+          <span>{successMessage}</span>
         </div>
       )}
 
-      {/* Metrics Bar */}
+      {/* Error Notification */}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mb-6 p-3 bg-error-container border border-error text-on-error-container rounded-xs font-label text-label-sm flex items-center gap-2 animate-in fade-in"
+        >
+          <AlertCircle className="h-4 w-4 text-error shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {/* Metrics Bar with Real Statistics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <div className="p-4 bg-surface-container border border-outline rounded-xs">
           <div className="flex items-center justify-between text-on-surface-variant mb-2">
-            <span className="font-label text-label-sm uppercase">Tenant Members</span>
+            <span className="font-label text-label-sm uppercase font-semibold">Tenant Members</span>
             <Users className="h-5 w-5 text-primary" />
           </div>
           <div className="text-2xl font-bold font-mono text-on-surface">{members.length}</div>
-          <div className="text-label-xs text-primary mt-1 font-label">Assigned Roles</div>
+          <div className="text-label-xs text-on-surface-variant mt-2 font-mono flex flex-wrap gap-2">
+            <span className="text-primary">{roleDistribution.admin || 0} Admin</span>
+            <span>·</span>
+            <span className="text-secondary">{roleDistribution.security_analyst || 0} Analyst</span>
+            <span>·</span>
+            <span>{roleDistribution.risk_manager || 0} Risk Mgr</span>
+            <span>·</span>
+            <span>{roleDistribution.viewer || 0} Exec</span>
+          </div>
         </div>
 
         <div className="p-4 bg-surface-container border border-outline rounded-xs">
           <div className="flex items-center justify-between text-on-surface-variant mb-2">
-            <span className="font-label text-label-sm uppercase">Active Webhooks</span>
+            <span className="font-label text-label-sm uppercase font-semibold">Active Webhooks</span>
             <Webhook className="h-5 w-5 text-secondary" />
           </div>
           <div className="text-2xl font-bold font-mono text-on-surface">{webhooks.length}</div>
-          <div className="text-label-xs text-secondary mt-1 font-label">Outbox Event Listeners</div>
+          <div className="text-label-xs text-secondary mt-2 font-label">Outbox Event Listeners</div>
         </div>
 
         <div className="p-4 bg-surface-container border border-outline rounded-xs">
           <div className="flex items-center justify-between text-on-surface-variant mb-2">
-            <span className="font-label text-label-sm uppercase">Tenant Scope</span>
+            <span className="font-label text-label-sm uppercase font-semibold">Tenant Scope</span>
             <ShieldCheck className="h-5 w-5 text-primary" />
           </div>
-          <div className="text-base font-bold font-mono text-on-surface">Strictly Partitioned</div>
-          <div className="text-label-xs text-on-surface-variant mt-1 font-label">Zero Cross-Tenant Leakage</div>
+          <div className="text-base font-bold font-mono text-primary">
+            {(tenantId || "default").toUpperCase()}
+          </div>
+          <div className="text-label-xs text-on-surface-variant mt-2 font-label">
+            Logical Partition Active · Zero Cross-Tenant Leakage
+          </div>
         </div>
       </div>
 
@@ -213,7 +329,7 @@ export default function OrgAdminPage() {
             <h2 className="font-label text-label-md font-bold tracking-wider text-on-surface">
               ORGANIZATION MEMBERS & ACCESS
             </h2>
-            <span className="font-mono text-label-xs text-on-surface-variant">
+            <span className="font-mono text-label-xs text-primary font-bold">
               COUNT: {members.length}
             </span>
           </div>
@@ -230,23 +346,42 @@ export default function OrgAdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant font-mono text-label-sm">
-                {members.map((m) => (
-                  <tr key={m.user_id} className="hover:bg-surface-container">
-                    <td className="py-2.5 text-primary">{m.user_id}</td>
-                    <td className="py-2.5 font-body text-on-surface">{m.email}</td>
-                    <td className="py-2.5 font-body text-on-surface-variant">{m.full_name}</td>
-                    <td className="py-2.5">
-                      <span className="px-2 py-0.5 rounded-xs text-[11px] bg-secondary-container text-on-secondary-container font-semibold">
-                        {m.tenant_role || m.role}
-                      </span>
-                    </td>
-                    <td className="py-2.5">
-                      <span className="px-2 py-0.5 rounded-xs text-[11px] bg-primary-container text-on-primary-container">
-                        ACTIVE
-                      </span>
+                {members.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-6 text-center text-on-surface-variant font-body">
+                      {isLoading ? "Loading organization members..." : "No members found in this tenant."}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  members.map((m) => {
+                    const assignedRole = m.tenant_role || m.role || m.global_role || "viewer";
+                    return (
+                      <tr key={m.user_id} className="hover:bg-surface-container">
+                        <td className="py-2.5 text-primary">{m.user_id}</td>
+                        <td className="py-2.5 font-body text-on-surface font-medium">{m.email}</td>
+                        <td className="py-2.5 font-body text-on-surface-variant">{m.full_name}</td>
+                        <td className="py-2.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-xs text-[11px] font-semibold uppercase ${
+                              assignedRole === "admin"
+                                ? "bg-primary-container text-on-primary-container"
+                                : assignedRole === "security_analyst"
+                                ? "bg-secondary-container text-on-secondary-container"
+                                : "bg-surface-container text-on-surface"
+                            }`}
+                          >
+                            {assignedRole.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="py-2.5">
+                          <span className="px-2 py-0.5 rounded-xs text-[11px] bg-primary/10 text-primary border border-primary/30">
+                            ACTIVE
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -259,7 +394,7 @@ export default function OrgAdminPage() {
           </h2>
           <form onSubmit={handleAddMember} className="space-y-4 font-label text-label-sm">
             <div>
-              <label className="block text-label-xs text-on-surface uppercase mb-1">
+              <label className="block text-label-xs text-on-surface uppercase mb-1 font-semibold">
                 Email Address
               </label>
               <input
@@ -273,7 +408,7 @@ export default function OrgAdminPage() {
             </div>
 
             <div>
-              <label className="block text-label-xs text-on-surface uppercase mb-1">
+              <label className="block text-label-xs text-on-surface uppercase mb-1 font-semibold">
                 Full Name
               </label>
               <input
@@ -286,7 +421,21 @@ export default function OrgAdminPage() {
             </div>
 
             <div>
-              <label className="block text-label-xs text-on-surface uppercase mb-1">
+              <label className="block text-label-xs text-on-surface uppercase mb-1 font-semibold">
+                Temporary Password
+              </label>
+              <input
+                type="text"
+                required
+                value={memberPassword}
+                onChange={(e) => setMemberPassword(e.target.value)}
+                placeholder="Password123!"
+                className="w-full bg-surface-container border border-outline rounded-xs px-3 py-1.5 text-on-surface font-mono placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+
+            <div>
+              <label className="block text-label-xs text-on-surface uppercase mb-1 font-semibold">
                 Role Assignment
               </label>
               <select
@@ -303,10 +452,11 @@ export default function OrgAdminPage() {
 
             <button
               type="submit"
-              className="w-full py-2 bg-primary text-on-primary font-semibold rounded-xs hover:bg-primary/90 flex items-center justify-center gap-1.5 transition-colors"
+              disabled={isSubmitting}
+              className="w-full py-2 bg-primary text-on-primary font-semibold rounded-xs hover:bg-primary/90 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Member</span>
+              <span>{isSubmitting ? "Adding Member..." : "Add Member"}</span>
             </button>
           </form>
         </div>
@@ -342,18 +492,23 @@ export default function OrgAdminPage() {
                     </td>
                   </tr>
                 ) : (
-                  webhooks.map((w) => (
-                    <tr key={w.id} className="hover:bg-surface-container">
-                      <td className="py-2.5 text-primary">#{w.id}</td>
-                      <td className="py-2.5 font-mono text-on-surface">{w.url}</td>
-                      <td className="py-2.5 text-label-xs">{w.events.join(", ")}</td>
-                      <td className="py-2.5">
-                        <span className="px-2 py-0.5 rounded-xs text-[11px] bg-primary-container text-on-primary-container">
-                          {w.is_active ? "ACTIVE" : "DISABLED"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  webhooks.map((w, idx) => {
+                    const idStr = w.webhook_id || String(w.id || idx + 1);
+                    const targetUrl = w.target_url || w.url || "";
+                    const eventsStr = Array.isArray(w.events) ? w.events.join(", ") : String(w.events || "*");
+                    return (
+                      <tr key={idStr} className="hover:bg-surface-container">
+                        <td className="py-2.5 text-primary">#{idStr}</td>
+                        <td className="py-2.5 font-mono text-on-surface">{targetUrl}</td>
+                        <td className="py-2.5 text-label-xs">{eventsStr}</td>
+                        <td className="py-2.5">
+                          <span className="px-2 py-0.5 rounded-xs text-[11px] bg-primary-container text-on-primary-container">
+                            {w.is_active ? "ACTIVE" : "DISABLED"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -367,7 +522,7 @@ export default function OrgAdminPage() {
           </h2>
           <form onSubmit={handleCreateWebhook} className="space-y-4 font-label text-label-sm">
             <div>
-              <label className="block text-label-xs text-on-surface uppercase mb-1">
+              <label className="block text-label-xs text-on-surface uppercase mb-1 font-semibold">
                 Target URL (HTTPS)
               </label>
               <input
@@ -381,7 +536,7 @@ export default function OrgAdminPage() {
             </div>
 
             <div>
-              <label className="block text-label-xs text-on-surface uppercase mb-1">
+              <label className="block text-label-xs text-on-surface uppercase mb-1 font-semibold">
                 Signing Secret (HMAC-SHA256)
               </label>
               <input
