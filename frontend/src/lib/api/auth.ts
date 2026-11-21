@@ -3,7 +3,7 @@
  * Manages JWT tokens, current user, tenant context, login, and logout.
  */
 
-import { apiClient, ApiClientError } from "./client.ts";
+import { apiClient, ApiClientError } from "./client";
 
 export interface UserProfile {
   user_id: string;

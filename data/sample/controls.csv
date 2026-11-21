@@ -5,3 +5,5 @@ CTRL-MFA,Multi-Factor Authentication Rollout,10000,0.20,3,active,Identity and Ac
 CTRL-PATCH,Automated Patch Management,8000,0.15,3,active,Operating Systems and Third-party Software,SLA-backed vulnerability remediation within 14 days,
 CTRL-TRAIN,Security Awareness Training,5000,0.10,2,active,All Personnel,Quarterly simulated phishing and secure coding courses,
 CTRL-BACKUP,Immutable Offline Backups,20000,0.35,4,active,Core Databases and Business Records,Air-gapped immutable snapshots ensuring ransomware recoverability,
+CTRL-GOV-POL,Cybersecurity Governance & Policy Charter,12000,0.20,3,active,Enterprise Governance,Formal cybersecurity policy charter and risk appetite oversight approved by leadership,
+CTRL-DR-PLAN,Disaster Recovery & Business Continuity Plan,22000,0.30,3,active,Enterprise Operations,Tested operational recovery procedures and verified critical system restoration,

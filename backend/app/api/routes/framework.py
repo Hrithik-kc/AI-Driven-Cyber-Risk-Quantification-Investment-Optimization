@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.database import get_db
+from backend.app.api.deps import get_current_tenant
 from backend.app.services.governance_service import (
     get_framework_taxonomy,
     list_framework_mappings,
@@ -19,6 +20,7 @@ from backend.app.services.governance_service import (
     get_governance_coverage,
     get_governance_gaps,
     get_governance_summary,
+    sync_tenant_framework,
 )
 
 router = APIRouter(prefix="/api/framework", tags=["governance-framework"])
@@ -50,6 +52,7 @@ def list_mappings_endpoint(
     category_id: str | None = Query(None, description="Filter by Category ID (e.g. PR.AA)"),
     review_status: str | None = Query(None, description="Filter by review status"),
     implementation_status: str | None = Query(None, description="Filter by implementation status"),
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Retrieve security control mappings to NIST CSF 2.0 outcomes."""
@@ -59,6 +62,7 @@ def list_mappings_endpoint(
         category_id=category_id,
         review_status=review_status,
         implementation_status=implementation_status,
+        tenant_id=tenant_id,
     )
     return {"total": len(mappings), "mappings": mappings}
 
@@ -66,6 +70,7 @@ def list_mappings_endpoint(
 @router.post("/mappings")
 def create_mapping_endpoint(
     req: CreateMappingRequest,
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Create or update a control mapping to a NIST CSF 2.0 outcome."""
@@ -73,6 +78,7 @@ def create_mapping_endpoint(
         res = create_or_update_mapping(
             db=db,
             mapping_data=req.model_dump(),
+            tenant_id=tenant_id,
         )
         return res
     except ValueError as ve:
@@ -83,32 +89,47 @@ def create_mapping_endpoint(
 
 @router.get("/coverage")
 def get_coverage_endpoint(
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Calculate governance coverage rates across NIST CSF 2.0 Functions and Categories."""
     try:
-        return get_governance_coverage(db)
+        return get_governance_coverage(db, tenant_id=tenant_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to calculate coverage: {str(e)}")
 
 
 @router.get("/gaps")
 def get_gaps_endpoint(
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Identify governance gaps, unmapped controls, and missing evidence items linked to risk."""
     try:
-        return get_governance_gaps(db)
+        return get_governance_gaps(db, tenant_id=tenant_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to calculate governance gaps: {str(e)}")
 
 
 @router.get("/summary")
 def get_summary_endpoint(
+    tenant_id: str = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ):
     """Retrieve unified executive governance report for NIST CSF 2.0."""
     try:
-        return get_governance_summary(db)
+        return get_governance_summary(db, tenant_id=tenant_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to compile governance summary: {str(e)}")
+
+
+@router.post("/sync")
+def sync_framework_endpoint(
+    tenant_id: str = Depends(get_current_tenant),
+    db: Session = Depends(get_db),
+):
+    """Synchronize standard reference controls and NIST CSF 2.0 mappings for the tenant."""
+    try:
+        return sync_tenant_framework(db, tenant_id=tenant_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to sync framework: {str(e)}")

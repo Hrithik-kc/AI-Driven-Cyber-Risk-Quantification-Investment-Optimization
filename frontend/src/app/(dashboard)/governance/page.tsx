@@ -13,6 +13,7 @@ import {
   getGovernanceSummary,
   getGovernanceGaps,
   listFrameworkMappings,
+  syncFramework,
   FrameworkMappingItem,
   GovernanceGapsResponse,
 } from "@/lib/api/governance";
@@ -81,7 +82,7 @@ export default function GovernancePage() {
     let ignore = false;
     async function init() {
       try {
-        const [sumRes, gapsRes, mapRes] = await Promise.all([
+        let [sumRes, gapsRes, mapRes] = await Promise.all([
           getGovernanceSummary() as Promise<GovernanceSummaryData>,
           getGovernanceGaps(),
           listFrameworkMappings({
@@ -89,6 +90,24 @@ export default function GovernancePage() {
             review_status: statusFilter !== "all" ? statusFilter : undefined,
           }),
         ]);
+
+        // Auto-synchronize standard framework mappings if current tenant has 0 mappings
+        if ((!mapRes.mappings || mapRes.mappings.length === 0) && (!sumRes.total_active_mappings || sumRes.total_active_mappings === 0)) {
+          try {
+            await syncFramework();
+            [sumRes, gapsRes, mapRes] = await Promise.all([
+              getGovernanceSummary() as Promise<GovernanceSummaryData>,
+              getGovernanceGaps(),
+              listFrameworkMappings({
+                function_id: functionFilter !== "all" ? functionFilter : undefined,
+                review_status: statusFilter !== "all" ? statusFilter : undefined,
+              }),
+            ]);
+          } catch {
+            // Non-blocking fallback if sync endpoint fails
+          }
+        }
+
         if (!ignore) {
           setSummary(sumRes);
           setGaps(gapsRes);
@@ -113,6 +132,7 @@ export default function GovernancePage() {
   const handleRefresh = async () => {
     setLoading(true);
     try {
+      await syncFramework();
       const [sumRes, gapsRes, mapRes] = await Promise.all([
         getGovernanceSummary() as Promise<GovernanceSummaryData>,
         getGovernanceGaps(),

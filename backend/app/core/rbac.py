@@ -141,6 +141,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         PermissionEnum.INGESTION_READ.value,
         PermissionEnum.INGESTION_UPLOAD.value,
         PermissionEnum.REMEDIATION_READ.value,
+        PermissionEnum.GOVERNANCE_READ.value,
         PermissionEnum.REPORTS_READ.value,
         PermissionEnum.REPORTS_EXPORT.value,
     },
@@ -177,6 +178,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         PermissionEnum.ASSESSMENTS_READ.value,
         PermissionEnum.SCENARIOS_READ.value,
         PermissionEnum.REMEDIATION_READ.value,
+        PermissionEnum.GOVERNANCE_READ.value,
         PermissionEnum.REPORTS_READ.value,
     },
 }

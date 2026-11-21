@@ -57,6 +57,10 @@ export async function getGovernanceSummary(): Promise<GovernanceSummaryResponse>
   return apiClient<GovernanceSummaryResponse>("api/framework/summary", { method: "GET" });
 }
 
+export async function syncFramework(): Promise<GovernanceSummaryResponse> {
+  return apiClient<GovernanceSummaryResponse>("api/framework/sync", { method: "POST" });
+}
+
 export async function getGovernanceCoverage(): Promise<GovernanceCoverageResponse> {
   return apiClient<GovernanceCoverageResponse>("api/framework/coverage", { method: "GET" });
 }

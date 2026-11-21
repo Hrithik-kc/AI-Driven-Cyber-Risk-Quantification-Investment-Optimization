@@ -7,3 +7,5 @@ MAP-005,NIST_CSF_2_0,PR.AT-01,PR,PR.AT,CTRL-TRAIN,EVID-LMS-COMPLETION-85,85% of 
 MAP-006,NIST_CSF_2_0,PR.DS-10,PR,PR.DS,CTRL-BACKUP,EVID-VEEAM-AIRGAP-TEST,Daily air-gapped immutable backup jobs verified with monthly restoration drills,mapped,implemented,DisasterRecoveryTeam,2026-10-18T14:20:00Z
 MAP-007,NIST_CSF_2_0,ID.AM-01,ID,ID.AM,CTRL-ASSET-INV,,Asset inventory tracked in ServiceNow but missing automated reconciliation,evidence_missing,in_progress,InternalAudit,2026-10-19T08:00:00Z
 MAP-008,NIST_CSF_2_0,RS.MA-01,RS,RS.MA,CTRL-IRP-PLAN,,Incident response playbook documented in 2024 requires tabletop re-validation,review_required,planned,SecOpsLeadership,2026-10-20T10:00:00Z
+MAP-009,NIST_CSF_2_0,GV.PO-01,GV,GV.PO,CTRL-GOV-POL,EVID-POL-CHARTER-2026,Formal enterprise cybersecurity policy and governance framework approved by board,mapped,implemented,GovRiskCompliance,2026-10-21T09:00:00Z
+MAP-010,NIST_CSF_2_0,RC.RP-01,RC,RC.RP,CTRL-DR-PLAN,EVID-DRP-ANNUAL-TEST,Disaster recovery restoration plan verified through annual drill for Tier-1 services,mapped,implemented,BCDRTeam,2026-10-22T14:30:00Z

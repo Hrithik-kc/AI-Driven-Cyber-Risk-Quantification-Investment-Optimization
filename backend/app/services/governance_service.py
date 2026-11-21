@@ -42,9 +42,13 @@ def list_framework_mappings(
     category_id: str | None = None,
     review_status: str | None = None,
     implementation_status: str | None = None,
+    tenant_id: str = "default",
 ) -> list[dict[str, Any]]:
-    """Query current framework mappings from database with optional filters."""
-    query = db.query(FrameworkMappingRecord).filter(FrameworkMappingRecord.is_current.is_(True))
+    """Query current framework mappings from database with optional filters scoped to tenant."""
+    query = db.query(FrameworkMappingRecord).filter(
+        FrameworkMappingRecord.is_current.is_(True),
+        FrameworkMappingRecord.tenant_id == tenant_id,
+    )
 
     if function_id:
         query = query.filter(FrameworkMappingRecord.function_id == function_id.upper())
@@ -81,13 +85,17 @@ def list_framework_mappings(
 def create_or_update_mapping(
     db: Session,
     mapping_data: dict[str, Any],
+    tenant_id: str = "default",
 ) -> dict[str, Any]:
-    """Validate and persist a single framework mapping record."""
+    """Validate and persist a single framework mapping record scoped to tenant."""
     norm = normalize_mapping_record(mapping_data)
 
     existing = (
         db.query(FrameworkMappingRecord)
-        .filter(FrameworkMappingRecord.mapping_id == norm["mapping_id"])
+        .filter(
+            FrameworkMappingRecord.mapping_id == norm["mapping_id"],
+            FrameworkMappingRecord.tenant_id == tenant_id,
+        )
         .first()
     )
 
@@ -106,6 +114,7 @@ def create_or_update_mapping(
         return norm
 
     new_rec = FrameworkMappingRecord(
+        tenant_id=tenant_id,
         mapping_id=norm["mapping_id"],
         framework_id=norm["framework_id"],
         framework_control_or_outcome=norm["framework_control_or_outcome"],
@@ -127,25 +136,34 @@ def create_or_update_mapping(
     return norm
 
 
-def get_governance_coverage(db: Session) -> dict[str, Any]:
-    """Calculate NIST CSF 2.0 governance coverage using stored mappings."""
-    mappings = list_framework_mappings(db)
+def get_governance_coverage(db: Session, tenant_id: str = "default") -> dict[str, Any]:
+    """Calculate NIST CSF 2.0 governance coverage using stored mappings for a tenant."""
+    mappings = list_framework_mappings(db, tenant_id=tenant_id)
     return calculate_framework_coverage(mappings)
 
 
-def get_governance_gaps(db: Session) -> dict[str, Any]:
-    """Analyze framework gaps and unmapped controls with risk linkage."""
-    mappings = list_framework_mappings(db)
+def get_governance_gaps(db: Session, tenant_id: str = "default") -> dict[str, Any]:
+    """Analyze framework gaps and unmapped controls with risk linkage for a tenant."""
+    mappings = list_framework_mappings(db, tenant_id=tenant_id)
 
-    # Fetch controls
-    controls = db.query(Control).all()
+    # Fetch controls scoped to tenant
+    controls = db.query(Control).filter(Control.tenant_id == tenant_id).all()
     control_dicts = [{"id": str(c.id), "name": c.name, "cost": c.cost, "effectiveness": c.effectiveness} for c in controls]
 
-    # Build risk context
-    latest_assessment = db.query(Assessment).order_by(Assessment.id.desc()).first()
+    # Build risk context scoped to tenant
+    latest_assessment = (
+        db.query(Assessment)
+        .filter(Assessment.tenant_id == tenant_id)
+        .order_by(Assessment.id.desc())
+        .first()
+    )
     crit_vulns = (
         db.query(VulnerabilityRecord)
-        .filter(VulnerabilityRecord.cvss_score >= 9.0, VulnerabilityRecord.is_current.is_(True))
+        .filter(
+            VulnerabilityRecord.tenant_id == tenant_id,
+            VulnerabilityRecord.cvss_score >= 9.0,
+            VulnerabilityRecord.is_current.is_(True),
+        )
         .count()
     )
 
@@ -161,10 +179,10 @@ def get_governance_gaps(db: Session) -> dict[str, Any]:
     )
 
 
-def get_governance_summary(db: Session) -> dict[str, Any]:
-    """Generate comprehensive executive governance report."""
-    coverage = get_governance_coverage(db)
-    gaps = get_governance_gaps(db)
+def get_governance_summary(db: Session, tenant_id: str = "default") -> dict[str, Any]:
+    """Generate comprehensive executive governance report for a tenant."""
+    coverage = get_governance_coverage(db, tenant_id=tenant_id)
+    gaps = get_governance_gaps(db, tenant_id=tenant_id)
 
     return {
         "framework_id": "NIST_CSF_2_0",
@@ -188,3 +206,95 @@ def get_governance_summary(db: Session) -> dict[str, Any]:
         ],
         "disclaimer": COMPLIANCE_DISCLAIMER,
     }
+
+
+def sync_tenant_framework(db: Session, tenant_id: str = "default") -> dict[str, Any]:
+    """Synchronize NIST CSF 2.0 framework controls and mappings for a tenant.
+
+    Seeds canonical controls and mappings from reference datasets into the tenant's
+    isolated partition if they do not already exist, and re-computes governance metrics.
+    """
+    import csv
+    from pathlib import Path
+    from datetime import datetime, timezone
+
+    repo_root = Path(__file__).resolve().parent.parent.parent.parent
+    controls_csv = repo_root / "data" / "sample" / "controls.csv"
+    mappings_csv = repo_root / "data" / "sample" / "framework_mappings.csv"
+
+    now = datetime.now(timezone.utc)
+    controls_synced = 0
+    mappings_synced = 0
+
+    # 1. Sync controls for tenant if file exists
+    if controls_csv.exists():
+        with open(controls_csv, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                c_name = row.get("control_name") or row.get("name") or row.get("control_id")
+                c_cost = float(row.get("cost_inr") or row.get("cost") or 0.0)
+                c_eff = float(row.get("effectiveness_assumption") or row.get("effectiveness") or 0.0)
+                
+                existing_ctrl = (
+                    db.query(Control)
+                    .filter(Control.tenant_id == tenant_id, Control.name == c_name)
+                    .first()
+                )
+                if not existing_ctrl:
+                    new_ctrl = Control(
+                        tenant_id=tenant_id,
+                        name=c_name,
+                        cost=c_cost,
+                        effectiveness=c_eff,
+                    )
+                    db.add(new_ctrl)
+                    controls_synced += 1
+
+    # 2. Sync framework mappings for tenant if file exists
+    if mappings_csv.exists():
+        with open(mappings_csv, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                mapping_id = row.get("mapping_id")
+                existing_map = (
+                    db.query(FrameworkMappingRecord)
+                    .filter(
+                        FrameworkMappingRecord.tenant_id == tenant_id,
+                        FrameworkMappingRecord.mapping_id == mapping_id,
+                    )
+                    .first()
+                )
+                if not existing_map:
+                    new_map = FrameworkMappingRecord(
+                        tenant_id=tenant_id,
+                        mapping_id=mapping_id,
+                        framework_id=row.get("framework_id", "NIST_CSF_2_0"),
+                        framework_control_or_outcome=row.get("framework_control_or_outcome", ""),
+                        function_id=row.get("function_id", ""),
+                        category_id=row.get("category_id", ""),
+                        subcategory_id=row.get("subcategory_id") or row.get("framework_control_or_outcome", ""),
+                        control_id=row.get("control_id", ""),
+                        evidence_ref=row.get("evidence_ref") or None,
+                        mapping_rationale=row.get("mapping_rationale", ""),
+                        review_status=row.get("review_status", "review_required"),
+                        implementation_status=row.get("implementation_status", "planned"),
+                        source=row.get("source", "FrameworkSync"),
+                        source_date=now,
+                        data_label="observed",
+                        is_current=True,
+                    )
+                    db.add(new_map)
+                    mappings_synced += 1
+
+    db.commit()
+
+    logger.info(
+        f"Framework sync completed for tenant '{tenant_id}': "
+        f"{controls_synced} controls added, {mappings_synced} mappings added."
+    )
+
+    summary = get_governance_summary(db, tenant_id=tenant_id)
+    summary["sync_status"] = "success"
+    summary["controls_synced"] = controls_synced
+    summary["mappings_synced"] = mappings_synced
+    return summary
