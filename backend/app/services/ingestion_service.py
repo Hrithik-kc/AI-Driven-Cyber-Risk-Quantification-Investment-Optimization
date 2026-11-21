@@ -854,6 +854,69 @@ def reset_platform_data(
                     data_label="user_assumption",
                     allow_partial=True,
                 )
+        # 5. business_services
+        services_csv = sample_dir / "business_services.csv"
+        if services_csv.exists():
+            with open(services_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="business_services.csv",
+                    content_type="text/csv",
+                    dataset_type="business_services",
+                    source_name="Sample Service Architecture",
+                    source_type="business_catalog",
+                    data_label="observed",
+                    allow_partial=True,
+                )
+        # 6. downtime_assumptions
+        downtime_csv = sample_dir / "downtime_assumptions.csv"
+        if downtime_csv.exists():
+            with open(downtime_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="downtime_assumptions.csv",
+                    content_type="text/csv",
+                    dataset_type="downtime_assumptions",
+                    source_name="Sample Outage Models",
+                    source_type="financial_model",
+                    data_label="user_assumption",
+                    allow_partial=True,
+                )
+        # 7. framework_mappings
+        mappings_csv = sample_dir / "framework_mappings.csv"
+        if mappings_csv.exists():
+            with open(mappings_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="framework_mappings.csv",
+                    content_type="text/csv",
+                    dataset_type="framework_mappings",
+                    source_name="NIST CSF 2.0 Mapping Matrix",
+                    source_type="governance_matrix",
+                    data_label="observed",
+                    allow_partial=True,
+                )
+        # 8. Seed baseline Assessment
+        if db.query(Assessment).count() == 0:
+            baseline_assessment = Assessment(
+                tenant_id=tenant_id,
+                timestamp=datetime.now(timezone.utc),
+                lef=0.85,
+                lm_mean=12.5,
+                lm_std=1.25,
+                eal=1038560.22,
+                var_95=5642710.38,
+                cvar_95=14287288.91,
+                asset_id=None,
+                is_latest=True,
+                trigger_reason="baseline_seed",
+            )
+            db.add(baseline_assessment)
+            db.commit()
+
         reseeded = True
 
     if reseeded:

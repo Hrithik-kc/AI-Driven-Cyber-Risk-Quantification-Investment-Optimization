@@ -36,7 +36,6 @@ const NAVIGATION_ITEMS: NavItem[] = [
   { name: "Governance", href: "/governance", icon: ShieldCheck, hint: "g m" },
   { name: "History", href: "/history", icon: History, hint: "g h" },
   { name: "Reports", href: "/reports", icon: FileText, hint: "g p" },
-  { name: "Methodology", href: "/methodology", icon: BookOpen, hint: "g ?" },
 ];
 
 interface SessionMeta {
