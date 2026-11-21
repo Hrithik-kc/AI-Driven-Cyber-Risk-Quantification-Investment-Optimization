@@ -8,7 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend.app.api.deps import require_role
+from backend.app.core.rbac import RoleEnum
 from backend.app.database import get_db
+from backend.app.models import UserRecord
+from backend.app.services.system_health_service import check_system_health
 
 router = APIRouter(tags=["Health & Diagnostics"])
 
@@ -37,3 +41,18 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
         "database_latency_ms": db_latency_ms,
         "timestamp": time.time(),
     }
+
+
+@router.get("/api/v1/admin/system-health")
+@router.get("/api/admin/system-health")
+def get_admin_system_health(
+    current_user: UserRecord = Depends(require_role(RoleEnum.SUPER_ADMIN)),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Operational system health check for Super Admin portal.
+
+    Protected by SUPER_ADMIN role authorization.
+    Returns real process state, database connectivity metrics, and worker/queue telemetry.
+    """
+    return check_system_health(db)
+

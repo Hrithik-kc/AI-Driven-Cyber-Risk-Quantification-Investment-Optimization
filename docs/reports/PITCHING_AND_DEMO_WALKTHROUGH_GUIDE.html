@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CyberRisk Terminal: Role Panels & Pitching Guide</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 15mm 18mm 15mm;
+      @bottom-right {
+        content: counter(page);
+      }
+    }
+    
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.55;
+      color: #1e293b;
+      background-color: #ffffff;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Header banner */
+    .top-header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 20px;
+      border-radius: 6px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 5px solid #d97706;
+    }
+    .top-header-title {
+      font-size: 16pt;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #ffffff;
+      margin: 0;
+    }
+    .top-header-sub {
+      font-size: 8.5pt;
+      color: #94a3b8;
+      margin-top: 4px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .top-header-tag {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      font-size: 8pt;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+
+    /* Typography */
+    h1.doc-title {
+      font-size: 18pt;
+      font-weight: 800;
+      color: #0f172a;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 8px;
+      margin-top: 0;
+      margin-bottom: 14px;
+    }
+
+    h2.section-title {
+      font-size: 13.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      background: #f1f5f9;
+      padding: 8px 12px;
+      border-radius: 4px;
+      border-left: 4px solid #2563eb;
+      margin-top: 24px;
+      margin-bottom: 12px;
+      page-break-after: avoid;
+    }
+
+    h3.subsection-title {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #1e293b;
+      margin-top: 18px;
+      margin-bottom: 8px;
+      page-break-after: avoid;
+    }
+
+    p {
+      margin: 6px 0 10px 0;
+    }
+
+    /* Code blocks / ASCII diagrams */
+    pre.code-block {
+      background: #090d16;
+      color: #38bdf8;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 8pt;
+      line-height: 1.35;
+      padding: 12px 14px;
+      border-radius: 6px;
+      border: 1px solid #1e293b;
+      overflow-x: auto;
+      margin: 12px 0;
+      page-break-inside: avoid;
+      white-space: pre-wrap;
+    }
+
+    code {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 9pt;
+      padding: 2px 5px;
+      border-radius: 3px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre.code-block code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border: none;
+      font-size: inherit;
+    }
+
+    /* Tables */
+    .table-wrapper {
+      margin: 14px 0;
+      overflow-x: auto;
+      page-break-inside: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      text-align: left;
+    }
+    th {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-weight: 600;
+      padding: 8px 10px;
+      border: 1px solid #334155;
+    }
+    td {
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      vertical-align: top;
+    }
+    tr:nth-child(even) {
+      background-color: #f8fafc;
+    }
+
+    /* Callouts */
+    .callout {
+      padding: 10px 14px;
+      border-radius: 5px;
+      margin: 10px 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    .callout-goal {
+      background-color: #eff6ff;
+      border-left: 4px solid #2563eb;
+      color: #1e3a8a;
+    }
+    .callout-punchline {
+      background-color: #fefce8;
+      border-left: 4px solid #ca8a04;
+      color: #713f12;
+      font-weight: 600;
+    }
+    .callout-quote {
+      background-color: #f8fafc;
+      border-left: 4px solid #64748b;
+      color: #334155;
+      font-style: italic;
+    }
+
+    /* Lists */
+    ul.list-bullet, ol.list-number {
+      margin: 6px 0 12px 20px;
+      padding-left: 0;
+    }
+    li {
+      margin-bottom: 4px;
+    }
+    .nested-item {
+      list-style-type: circle;
+      margin-left: 18px;
+      color: #475569;
+    }
+    .list-subtext {
+      margin-left: 20px;
+      font-size: 9pt;
+      color: #475569;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid #cbd5e1;
+      margin: 20px 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 7.5pt;
+      font-weight: 700;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+    .badge-critical { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+    .badge-p1 { background: #fef3c7; color: #92400e; border: 1px solid #fbbf24; }
+    .badge-optimal { background: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+
+    /* Page break control */
+    .page-break {
+      page-break-before: always;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-header">
+    <div>
+      <div class="top-header-title">CYBERRISK TERMINAL</div>
+      <div class="top-header-sub">QUANTITATIVE CYBER RISK & CAPITAL OPTIMIZATION PLATFORM</div>
+    </div>
+    <div class="top-header-tag">
+      FAIR &bull; NIST CSF 2.0 &bull; PuLP ILP
+    </div>
+  </div>
+
+  <h1 class='doc-title'>CyberRisk Terminal: Role Panels, Significance & Pitching Guide</h1>
+
+<p><strong>Platform</strong>: CyberRisk Terminal (Quantitative Cyber Risk Quantification & Capital Optimization)  </p>
+<p><strong>Standard</strong>: FAIR (Factor Analysis of Information Risk) & NIST CSF 2.0  </p>
+<p><strong>Stack</strong>: Next.js App Router (Tailwind CSS, Recharts) + FastAPI (Monte Carlo Engine, PuLP ILP Solver)  </p>
+<p><strong>Currency Standard</strong>: Indian Rupees (₹ INR) with Lakhs & Crores formatting</p>
+
+<hr />
+
+<h2 class='section-title'>1. The Core Significance: Why Does This Portal Exist?</h2>
+
+<p>In enterprise cybersecurity today, there is a <strong>catastrophic, multi-crore communication chasm</strong> between technical security teams and business leadership:</p>
+
+<pre class='code-block'><code class='lang-'>┌──────────────────────────────────────┐          ┌──────────────────────────────────────┐
+│       TECHNICAL SECURITY TEAMS       │          │       EXECUTIVE BOARD & CFO          │
+│  - "We have 42 CVSS 9.8 Criticals"   │          │  - "What is our financial loss (₹)?" │
+│  - "CVE-2024-3400 is in CISA KEV"    │          │  - "How much budget do you need?"    │
+│  - "Maturity score improved to 3.2"  │          │  - "What is the ROI on ₹50 Lakhs?"   │
+└──────────────────┬───────────────────┘          └──────────────────▲───────────────────┘
+                   │                                                 │
+                   └───────────────► [ THE CHASM ] ──────────────────┘
+                            - No common language
+                            - Subjective red/yellow/green heatmaps
+                            - Unjustified security spending</code></pre>
+
+<h3 class='subsection-title'>The Three Critical Industry Problems:</h3>
+
+<ol class='list-number'>
+  <li><strong>The Language Barrier (Technical Metrics vs Financial Capital)</strong>:  </li>
+  <p class='list-subtext'>Security teams speak in CVSS scores, CVE IDs, and packet logs. Boards and CFOs speak in EBITDA, Value-at-Risk, capital preservation, and return on investment. Traditional risk matrices use arbitrary qualitative "Red/Yellow/Green" heatmaps that equate a 10% chance of a ₹10,000 loss with a 0.01% chance of a ₹10 Crore catastrophe.</p>
+  <li><strong>Alert Fatigue & Misguided Prioritization</strong>:  </li>
+  <p class='list-subtext'>Enterprise scanners flood security teams with tens of thousands of vulnerability alerts. Engineers waste weeks patching low-severity vulnerabilities on test servers while crown-jewel assets with internet-facing zero-days remain exposed.</p>
+</ol>
+
+<ol class='list-number'>
+  <li><strong>Arbitrary Budgeting & Inability to Prove ROI</strong>:  </li>
+  <p class='list-subtext'>Security is viewed as a black-hole cost center. When a CISO requests ₹50 Lakhs for a new Web Application Firewall or EDR rollout, they cannot prove mathematically how much financial risk that investment eliminates.</p>
+</ol>
+
+<h3 class='subsection-title'>The Significance of CyberRisk Terminal:</h3>
+
+<p><strong>CyberRisk Terminal transforms cybersecurity from a subjective technical burden into an objective, mathematically optimized financial discipline:</strong></p>
+<ul class='list-bullet'>
+  <li><strong>Quantification in Currency</strong>: Ingests assets, vulnerabilities, and threat intelligence, translating them into exact financial distributions: <strong>Expected Annual Loss (EAL)</strong>, <strong>Value-at-Risk (VaR-95%)</strong>, and <strong>Conditional Tail Risk (CVaR-95%)</strong>.</li>
+  <li><strong>Mathematical Rigor</strong>: Powered by a 10,000-run stochastic Monte Carlo engine (Poisson arrival + Log-normal loss severity) with deterministic seed locking for external audit reproducibility.</li>
+  <li><strong>Automated Capital Optimization</strong>: Uses an Integer Linear Programming (PuLP) knapsack solver to discover the exact combination of security controls that maximizes risk reduction under any arbitrary budget cap.</li>
+  <li><strong>Strict Human-in-the-Loop Governance</strong>: Operates purely as a <strong>decision-support platform</strong> — nothing is applied automatically; every control recommendation requires explicit human review and authorization.</li>
+</ul>
+
+<hr />
+
+<h2 class='section-title'>2. The Five Role Panels & Their Workings</h2>
+
+<p>The platform unites five distinct organizational personas under a cohesive, role-tailored workflow:</p>
+
+<pre class='code-block'><code class='lang-'>┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                                 CYBERRISK TERMINAL                                     │
+├────────────────────┬────────────────────┬────────────────────┬─────────────────────────┤
+│ 1. SUPER ADMIN     │ 2. ORG ADMIN       │ 3. SEC ANALYST     │ 4. RISK MGR   │ 5. EXEC │
+├────────────────────┼────────────────────┼────────────────────┼───────────────┼─────────┤
+│ • System Health    │ • Ingestion Engine │ • Vuln Triage      │ • Monte Carlo │ • EAL   │
+│ • DB Migrations    │ • Asset Registry   │ • CISA KEV Exploits│ • Stress Test │ • VaR   │
+│ • Calibrations     │ • Provenance Check │ • Impact Radius    │ • NIST CSF    │ • PuLP  │
+│ • Global Audit     │ • Downtime Valuation│ • Remediation Q    │ • Methodology │ • Board │
+└────────────────────┴────────────────────┴────────────────────┴───────────────┴─────────┘</code></pre>
+
+<hr />
+
+<h3 class='subsection-title'>Panel 1: Super Admin (Platform Administrator & Architecture Custodian)</h3>
+<ul class='list-bullet'>
+  <li><strong>Target Persona</strong>: Platform Engineer, DevSecOps Architect, Infrastructure Lead.</li>
+  <li><strong>Primary Objective</strong>: Maintain platform availability, ensure cryptographic data integrity, enforce model calibration defaults, and monitor underlying pipeline health.</li>
+  <li><strong>Core Capabilities & Pages</strong>:</li>
+  <li><strong>System Telemetry & Health Monitoring</strong>: Tracks backend API uptime, uvicorn/FastAPI process status, SQLite/database connection pool, and worker queue latency.</li>
+  <li><strong>Schema & Database Migrations</strong>: Manages Alembic migrations without data destruction, ensuring schema compatibility across updates.</li>
+  <li><strong>Model Calibration Defaults</strong>: Configures global baseline assumptions in the calculation engine (<code>backend/app/engine/assumptions.md</code>): default Poisson lambda scaling, log-normal dispersion constants, and simulation confidence intervals (90%, 95%, 99%).</li>
+  <li><strong>Audit Log Custody (<code>/history</code>)</strong>: Maintains immutable append-only execution records, run hashes, and deterministic reproducibility logs across all user sessions.</li>
+  <li><strong>Working Workflow</strong>:</li>
+</ul>
+<ol class='list-number'>
+  <li>Inspects API health and background task logs.</li>
+  <li>Verifies that data ingestion pipelines and database constraints are healthy.</li>
+  <li>Audits system logs to ensure compliance with enterprise access boundaries.</li>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Panel 2: Org Admin (Enterprise Asset & Data Governance Lead)</h3>
+<ul class='list-bullet'>
+  <li><strong>Target Persona</strong>: IT Director, Enterprise Architecture Lead, Chief Information Officer (CIO).</li>
+  <li><strong>Primary Objective</strong>: Ingest ground-truth enterprise data, certify data provenance, catalog crown-jewel assets, and define business impact values.</li>
+  <li><strong>Core Capabilities & Pages</strong>:</li>
+  <li><strong>Data Ingestion Management (<code>/data-sources</code>)</strong>:</li>
+  <li>Uploads, parses, and validates raw enterprise CSV feeds (vulnerabilities, assets, controls, business services, attack scenarios).</li>
+  <li>Checks automated SHA-256 checksums, schema constraints, and row-level deduplication.</li>
+  <li>Monitors assessment data freshness (e.g. flagging data older than 24 hours to prevent stale executive decisions).</li>
+  <li><strong>Enterprise Asset Registry (<code>/assets</code>)</strong>:</li>
+  <li>Catalogs all enterprise infrastructure, servers, databases, microservices, and third-party SaaS connections.</li>
+  <li>Classifies asset criticality (<code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code>).</li>
+  <li>Enforces financial asset valuation: sets tangible replacement costs (e.g. ₹8.4 Crores enterprise baseline) and hourly operational downtime loss (e.g. ₹5,00,000/hr for transaction gateways).</li>
+  <li><strong>Working Workflow</strong>:</li>
+</ul>
+<ol class='list-number'>
+  <li>Uploads updated scan CSVs in <code>/data-sources</code> and verifies zero validation errors.</li>
+  <li>Reviews <code>/assets</code> to confirm that newly deployed cloud resources are tagged with appropriate business service owners and financial downtime figures.</li>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Panel 3: Sec Analyst (Security Operations & Vulnerability Triage)</h3>
+<ul class='list-bullet'>
+  <li><strong>Target Persona</strong>: SOC Analyst, Vulnerability Management Engineer, Penetration Tester.</li>
+  <li><strong>Primary Objective</strong>: Identify actionable threat exposures, prioritize weaponized vulnerabilities, and evaluate technical remediation feasibility.</li>
+  <li><strong>Core Capabilities & Pages</strong>:</li>
+  <li><strong>Vulnerability Intelligence (<code>/vulnerabilities</code>)</strong>:</li>
+  <li>Filters and searches across all disclosed CVEs affecting the organization.</li>
+  <li>Tracks CVSS v3.1 base scores, attack vectors (Network, Local, Adjacent), and exploit maturity.</li>
+  <li><strong>CISA KEV (Known Exploited Vulnerabilities) Integration</strong>: Instantly isolates vulnerabilities that are actively being weaponized in the wild (tagged as <code>P1 · KEV</code>), cutting through noise.</li>
+  <li><strong>Asset Impact Drawer</strong>:</li>
+  <li>Clicks any vulnerability or asset to see the bidirectional blast radius: which crown jewels are exposed to this specific CVE, and what the financial exposure is.</li>
+  <li><strong>Remediation Priority Queue (<code>/investments</code> bottom section)</strong>:</li>
+  <li>Triages prioritized engineering remediation orders (e.g. "Emergency Patch for CVE-2024-3400 on AST-API-GW-01").</li>
+  <li>Interacts with <code>APPROVE</code> or <code>DEFER</code> controls to stage remediation actions for CISO validation.</li>
+  <li><strong>Working Workflow</strong>:</li>
+</ul>
+<ol class='list-number'>
+  <li>Opens <code>/vulnerabilities</code>, filters by <code>CISA KEV: Yes</code> to isolate immediate threats.</li>
+  <li>Inspects impacted crown jewels (e.g., <code>AST-API-GW-01</code>).</li>
+  <li>Moves to <code>/investments</code>, reviews the remediation queue, and marks technically validated patches as staged for executive approval.</li>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Panel 4: Risk Mgr (Quantitative Cyber Risk & Governance Analyst)</h3>
+<ul class='list-bullet'>
+  <li><strong>Target Persona</strong>: Head of Enterprise Risk Management (ERM), Cyber Risk Quantitative Analyst, GRC Officer.</li>
+  <li><strong>Primary Objective</strong>: Run mathematical risk simulations, stress-test defense resilience against extreme scenarios, and maintain regulatory compliance mapping.</li>
+  <li><strong>Core Capabilities & Pages</strong>:</li>
+  <li><strong>Quantitative Simulation Engine (<code>/risk-analysis</code>)</strong>:</li>
+  <li>Executes 10,000-iteration Monte Carlo runs using stochastic Poisson-LogNormal compound distributions.</li>
+  <li>Analyzes the <strong>Loss Exceedance Curve (LEC)</strong> to identify the exact likelihood of exceeding ₹25L, ₹50L, ₹1Cr, or ₹2Cr loss thresholds.</li>
+  <li>Inspects percentile distribution statistics: P50 (median), P90, P95 (VaR), and P99 tail severity.</li>
+  <li><strong>Scenario Stress Testing & Sensitivity (<code>/scenarios</code>)</strong>:</li>
+  <li>Perturbs threat frequency, control effectiveness, and asset loss severities under adverse conditions (e.g., "2x Threat Rate", "50% Control Degradation").</li>
+  <li>Reviews the <strong>Sensitivity Tornado Chart</strong> to identify which risk factors have the highest elasticity on overall financial loss.</li>
+  <li><strong>NIST CSF 2.0 Governance Mapping (<code>/governance</code>)</strong>:</li>
+  <li>Maps all deployed controls across the 6 NIST CSF 2.0 functions: <code>GV · Govern</code>, <code>ID · Identify</code>, <code>PR · Protect</code>, <code>DE · Detect</code>, <code>RS · Respond</code>, <code>RC · Recover</code>.</li>
+  <li>Audits compliance coverage bars and transparently tracks unmapped gaps and shortfalls.</li>
+  <li><strong>Methodology & Peer Review (<code>/methodology</code>)</strong>:</li>
+  <li>Verifies the mathematical formulas (EAL, VaR, CVaR, ROSI) and citation references to academic and FAIR documentation.</li>
+  <li><strong>Workflow</strong>:</li>
+</ul>
+<ol class='list-number'>
+  <li>Calibrates threat rates and runs the Monte Carlo simulation in <code>/risk-analysis</code>.</li>
+  <li>Performs stress scenarios in <code>/scenarios</code> to test capital adequacy.</li>
+  <li>Audits control coverage in <code>/governance</code> to ensure NIST CSF 2.0 compliance defensibility.</li>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Panel 5: Executive (Board Member, CFO, CRO & CISO / Capital Allocator)</h3>
+<ul class='list-bullet'>
+  <li><strong>Target Persona</strong>: Chief Financial Officer (CFO), Chief Risk Officer (CRO), Chief Information Security Officer (CISO), Board Audit Committee.</li>
+  <li><strong>Primary Objective</strong>: Understand bottom-line financial exposure, optimize security capital allocation, maximize Return on Security Investment (ROSI), and ensure solvency.</li>
+  <li><strong>Core Capabilities & Pages</strong>:</li>
+  <li><strong>Executive Financial Command Center (<code>/overview</code>)</strong>:</li>
+  <li>High-level KPI cards denominated in Indian Rupees (₹):</li>
+  <li><strong>Baseline EAL</strong>: Expected Annual Loss under current posture (e.g. ₹17.74 Lakhs).</li>
+  <li><strong>VaR 95%</strong>: 1-in-20 year extreme annual loss boundary (e.g. ₹87.70 Lakhs).</li>
+  <li><strong>CVaR 95% / Tail Risk</strong>: Average catastrophic loss if the 95th percentile is breached (e.g. ₹1.91 Crores).</li>
+  <li><strong>Residual Risk</strong>: Projected risk post-control deployment (e.g. ₹39.92 Lakhs residual tail loss, representing a >79% reduction).</li>
+  <li>Top Financial Exposures ranking (identifying which business services threaten enterprise balance sheets).</li>
+  <li><strong>Budget-Constrained Capital Optimizer (<code>/investments</code>)</strong>:</li>
+  <li>Interactive <strong>Annual Budget Slider</strong>: Allows the CFO to dial budget caps (e.g. ₹10L, ₹25L, ₹50L).</li>
+  <li><strong>PuLP Integer Linear Programming Solver</strong>: Solves the mathematical knapsack problem in milliseconds to select the optimal control bundle.</li>
+  <li><strong>ROSI Metric</strong>: Quantifies Return on Security Investment (e.g. 2037.0% ROSI).</li>
+  <li><strong>CISO Human Authorization</strong>: One-click <code>REVIEW ⋯</code> to <code>APPROVED ✓</code> button to authorize recommended portfolios.</li>
+  <li><strong>Executive Reporting & Board Exports (<code>/reports</code>)</strong>:</li>
+  <li>One-click export to Board Presentation PDF briefs and audit-grade CSV sheets.</li>
+  <li><strong>Workflow</strong>:</li>
+</ul>
+<ol class='list-number'>
+  <li>Reviews financial health and solvency risk at <code>/overview</code>.</li>
+  <li>Tests budget limits and runs the PuLP optimizer at <code>/investments</code>.</li>
+  <li>Reviews and approves the recommended control portfolio.</li>
+  <li>Downloads the Board PDF brief at <code>/reports</code> for executive committee sign-off.</li>
+</ol>
+
+<hr />
+
+<h2 class='section-title'>3. The End-to-End Enterprise Workflow</h2>
+
+<pre class='code-block'><code class='lang-'>[Step 1: Ingestion]  Org Admin uploads CSVs & validates checksums (/data-sources)
+       │
+[Step 2: Valuation]  Org Admin tags asset values & downtime hourly rates (/assets)
+       │
+[Step 3: Triage]     Sec Analyst filters weaponized CISA KEV exploits (/vulnerabilities)
+       │
+[Step 4: Simulation] Risk Mgr executes 10,000-run Monte Carlo & LEC curve (/risk-analysis)
+       │
+[Step 5: Stress]     Risk Mgr tests adverse scenarios & Tornado sensitivity (/scenarios)
+       │
+[Step 6: Compliance] Risk Mgr verifies NIST CSF 2.0 coverage & gaps (/governance)
+       │
+[Step 7: Command]    Executive reviews EAL, VaR-95%, & CVaR-95% in Rupees (/overview)
+       │
+[Step 8: Optimize]   Executive dials budget cap & runs PuLP knapsack solver (/investments)
+       │
+[Step 9: Approve]    CISO reviews & marks recommended portfolio APPROVED (/investments)
+       │
+[Step 10: Deliver]   Executive exports Board PDF brief & CSV exhibits (/reports)</code></pre>
+
+<hr />
+
+<h2 class='section-title'>4. The Pitching Masterclass: Step-by-Step Live Demo Script</h2>
+
+<p>When pitching this platform to investors, enterprise CISOs, or hackathon/academic judges, <strong>never navigate randomly or alphabetically</strong>. Deliver a structured <strong>5-Act Narrative</strong>:</p>
+
+<pre class='code-block'><code class='lang-'>[Act 1: The Hook]       Overview (/overview) ── "The Financial Reality"
+       ↓
+[Act 2: Ground Truth]   Assets & Vulns (/assets → /vulnerabilities) ── "The Real Threat"
+       ↓
+[Act 3: The Engine]     Simulation & Stress (/risk-analysis → /scenarios) ── "The Math"
+       ↓
+[Act 4: The Climax]     Capital Optimizer (/investments) ── "The Solved Problem"
+       ↓
+[Act 5: The Seal]       Governance & Reports (/governance → /reports) ── "The Audit Brief"</code></pre>
+
+<hr />
+
+<h3 class='subsection-title'>Act 1: The Hook — Start at the Executive Overview (<code>/overview</code>)</h3>
+<div class='callout callout-goal'><strong>Goal</strong>: Hook the audience immediately with financial numbers in Rupees instead of boring technical scanner outputs.</div>
+
+<ol class='list-number'>
+  <li><strong>Open the browser at <code>/overview</code></strong>:</li>
+  <p class='list-subtext'>- Point to the command-line control room header:</p>
+  <p class='list-subtext'>> <em>"Welcome to CyberRisk Terminal. We built this platform to solve the single largest pain point in cybersecurity: translating technical vulnerabilities into cold, hard currency."</em></p>
+  <li><strong>Walk through the Top 4 KPI Cards</strong>:</li>
+  <p class='list-subtext'>- Point to <strong>Baseline EAL (<code>₹17,73,745</code>)</strong>:</p>
+  <p class='list-subtext'>> <em>"If we do nothing, our statistical Expected Annual Loss from cyber incidents this year is ₹17.7 Lakhs."</em></p>
+  <p class='list-subtext'>- Point to <strong>VaR-95% (<code>₹87,70,384</code>)</strong>:</p>
+  <p class='list-subtext'>> <em>"In 95 out of 100 operating years, our losses remain under ₹87.7 Lakhs. But in a 1-in-20 year severe breach..."</em></p>
+  <p class='list-subtext'>- Point to <strong>Conditional VaR 95% (<code>₹1,91,17,735</code>)</strong>:</p>
+  <p class='list-subtext'>> <em>"...our expected catastrophic damage is ₹1.91 Crores. That is our solvency exposure."</em></p>
+  <p class='list-subtext'>- Point to the <strong>Residual Metrics</strong> (<code>Residual: ₹39,92,643</code>):</p>
+  <p class='list-subtext'>> <em>"Notice that right inside the card, our planned mitigations cut that catastrophic tail risk down by over 79% to under ₹40 Lakhs."</em></p>
+  <li><strong>Show the Dual-Perspective Toggle <code>[ EXECUTIVE | TECHNICAL ]</code></strong>:</li>
+  <p class='list-subtext'>- Click <code>[ TECHNICAL ]</code>: Show how the view flips to reveal critical CVE counts, active KEV flags, and top vulnerable assets for the SOC team.</p>
+  <p class='list-subtext'>- Click <code>[ EXECUTIVE ]</code>: Switch back to show the financial charts and Top Financial Exposures table (e.g. Core Banking Gateway ranking #1 at ₹8.4L EAL).</p>
+  <p class='list-subtext'>- <strong>Punchline</strong>: <em>"One single platform that bridges the boardroom and the server room."</em></p>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Act 2: Ground Truth — Assets & Vulnerabilities (<code>/assets</code> → <code>/vulnerabilities</code>)</h3>
+<div class='callout callout-goal'><strong>Goal</strong>: Prove the financial numbers are not fantasy—they are grounded in real infrastructure and active exploit intelligence.</div>
+
+<ol class='list-number'>
+  <li><strong>Navigate to <code>/assets</code> (<code>g a</code>)</strong>:</li>
+  <p class='list-subtext'>- Point to the <strong>Total Replacement Value</strong>:</p>
+  <p class='list-subtext'>> <em>"We don't guess asset values. We track ₹8.4 Crores worth of enterprise IT assets."</em></p>
+  <p class='list-subtext'>- Click an asset (<code>AST-API-GW-01</code>): The <strong>Asset Detail Drawer</strong> slides in from the right.</p>
+  <p class='list-subtext'>- Point to the <strong>Downtime Cost</strong>:</p>
+  <p class='list-subtext'>> <em>"If this API gateway goes offline during an attack, the business loses ₹5,00,000 every single hour."</em></p>
+  <li><strong>Navigate to <code>/vulnerabilities</code> (<code>g v</code>)</strong>:</li>
+  <p class='list-subtext'>- Point to the <strong>CISA KEV (Known Exploited Vulnerabilities)</strong> badge:</p>
+  <p class='list-subtext'>> <em>"Most scanners overwhelm teams with thousands of alerts. We cross-reference the CISA KEV catalog. Out of 42 vulnerabilities, only 3 are actively being exploited by threat actors right now."</em></p>
+  <p class='list-subtext'>- Show the CVSS score meter (<code>[█████████░] 9.8</code>) and priority tag (<code>P1</code>).</p>
+  <p class='list-subtext'>- Click a vulnerability: Show the external NIST NVD advisory link.</p>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Act 3: The Engine Room — Simulation & Stress Testing (<code>/risk-analysis</code> → <code>/scenarios</code>)</h3>
+<div class='callout callout-goal'><strong>Goal</strong>: Establish rock-solid mathematical credibility and external audit reproducibility.</div>
+
+<ol class='list-number'>
+  <li><strong>Navigate to <code>/risk-analysis</code> (<code>g r</code>)</strong>:</li>
+  <p class='list-subtext'>- Highlight the parameters: <code>--iterations=10000</code>, <code>--confidence=95%</code>, <code>--seed=4096</code>.</p>
+  <p class='list-subtext'>- Explain the mathematics simply:</p>
+  <p class='list-subtext'>> <em>"We execute 10,000 simulated operating years. Incident arrival follows a Poisson distribution; loss severity follows a Log-normal distribution. By locking the random seed to 4096, any external auditor can re-run this exact simulation and reproduce our numbers to the exact paise."</em></p>
+  <p class='list-subtext'>- Point to the <strong>Loss Exceedance Curve (LEC)</strong>:</p>
+  <p class='list-subtext'>> <em>"This curve shows the Board the exact probability of losing more than ₹25L, ₹50L, or ₹1Cr in any given fiscal year."</em></p>
+  <li><strong>Navigate to <code>/scenarios</code> (<code>g s</code>)</strong>:</li>
+  <p class='list-subtext'>- Explain stress testing:</p>
+  <p class='list-subtext'>> <em>"Just as banks stress-test against liquidity shocks under RBI or Fed regulations, we stress-test our cyber defenses against catastrophic threat environments."</em></p>
+  <p class='list-subtext'>- Click the preset <code>2x Threat Rate</code> or slide <strong>Threat Frequency</strong> to <code>2.0x</code>.</p>
+  <p class='list-subtext'>- Point to the <strong>Sensitivity Tornado Chart</strong>:</p>
+  <p class='list-subtext'>> <em>"Notice that control degradation increases our financial exposure twice as fast as threat rate increases. This proves to leadership that maintaining our existing controls is more critical than buying new tools."</em></p>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Act 4: The Climax — Budget Optimization & Decision (<code>/investments</code>)</h3>
+<div class='callout callout-goal'><strong>Goal</strong>: Deliver the "aha!" moment — demonstrating how the platform mathematically solves the CISO's budget puzzle.</div>
+
+<ol class='list-number'>
+  <li><strong>Navigate to <code>/investments</code> (<code>g i</code>)</strong>:</li>
+  <p class='list-subtext'>- Point to the <strong>Human Review Safeguard Banner</strong>:</p>
+  <p class='list-subtext'>> <em>"First and foremost: 'Nothing is applied automatically.' This tool is a decision-support co-pilot, not an uncontrollable autopilot."</em></p>
+  <li><strong>Demonstrate the Budget Slider & Solver</strong>:</li>
+  <p class='list-subtext'>- Set the budget slider to <code>₹50,00,000</code>.</p>
+  <p class='list-subtext'>- Click the <strong><code>$ optimize</code></strong> button:</p>
+  <p class='list-subtext'>- Watch the PuLP integer linear programming solver execute in real time.</p>
+  <p class='list-subtext'>- Point to the 4 Output Cards:</p>
+  <p class='list-subtext'>- <strong>Spend vs Budget</strong>: <code>₹83,000 / ₹50,00,000</code> (<code>1.7% utilized</code>).</p>
+  <p class='list-subtext'>- <strong>EAL Reduction</strong>: <code>-₹17,73,745</code> (100% reduction of baseline simulated loss).</p>
+  <p class='list-subtext'>- <strong>ROSI (Est.)</strong>: <code>2037.0%</code>.</p>
+  <p class='list-subtext'>> <em>"Every single rupee invested in this portfolio yields over 20x in prevented financial losses."</em></p>
+  <p class='list-subtext'>- <strong>Solver Status</strong>: <code>OPTIMAL</code>.</p>
+  <li><strong>Show the Recommended Controls Portfolio Table</strong>:</li>
+  <p class='list-subtext'>- Show how the algorithm chose the exact optimal combination: Web Application Firewall (WAF), EDR, MFA Rollout, Patch Management, Security Training, and Backups.</p>
+  <p class='list-subtext'>- Click the <strong><code>REVIEW ⋯</code> button</strong> to toggle it to <strong><code>APPROVED ✓</code></strong>:</p>
+  <p class='list-subtext'>> <em>"The CISO reviews the recommendation, and with one click marks it approved for execution."</em></p>
+  <li><strong>Show the Remediation Priority Queue</strong>:</li>
+  <p class='list-subtext'>- Point to the actionable items: <em>"Emergency Patch for CVE-2024-3400 on AST-API-GW-01"</em>.</p>
+  <p class='list-subtext'>- Click <code>APPROVE</code> or <code>DEFER</code>: Show how SecOps can triage action items directly linked to risk reduction.</p>
+</ol>
+
+<hr />
+
+<h3 class='subsection-title'>Act 5: The Seal — Compliance & Executive Board Report (<code>/governance</code> → <code>/reports</code>)</h3>
+<div class='callout callout-goal'><strong>Goal</strong>: Close with audit defensibility and board-ready deliverables.</div>
+
+<ol class='list-number'>
+  <li><strong>Navigate to <code>/governance</code> (<code>g m</code>)</strong>:</li>
+  <p class='list-subtext'>- Point to the <strong>6 NIST CSF 2.0 Functions</strong>: <code>GV · Govern</code>, <code>ID · Identify</code>, <code>PR · Protect</code>, <code>DE · Detect</code>, <code>RS · Respond</code>, <code>RC · Recover</code>.</p>
+  <p class='list-subtext'>- Show the coverage completion meters.</p>
+  <p class='list-subtext'>- Point to the <strong>Coverage Gaps & Shortfalls panel</strong>:</p>
+  <p class='list-subtext'>> <em>"We don't claim fake 100% compliance. The platform honestly flags that we have 22 unmapped categories and 6 unmapped controls that need audit documentation."</em></p>
+  <li><strong>Navigate to <code>/reports</code> (<code>g p</code>)</strong>:</li>
+  <p class='list-subtext'>- Point to the <strong>Report Builder</strong>: Executive Financial Summary, Top Exposures, Control Portfolio, and NIST Mapping.</p>
+  <p class='list-subtext'>- Click <strong><code>$ export pdf</code></strong> and <strong><code>$ export csv</code></strong>:</p>
+  <p class='list-subtext'>> <em>"In seconds, the executive can generate a board-ready PDF brief or an audit-grade CSV spreadsheet for regulators."</em></p>
+  <li><strong>The Final Closing Pitch Statement</strong>:</li>
+  <p class='list-subtext'>> <em>"CyberRisk Terminal turns cybersecurity from a reactive technical black box into a proactive, mathematically optimized, board-level financial discipline."</em></p>
+</ol>
+
+<hr />
+
+<h2 class='section-title'>5. Frequently Asked Questions & Confident Pitch Rebuttals</h2>
+
+<div class='table-wrapper'><table>
+<thead><tr><th>Question from Evaluator / Investor</th><th>Confident Response</th></tr></thead><tbody>
+<tr><td><em>"Is this predicting the future?"</em></td><td><em>"No model predicts the future. We perform stochastic Monte Carlo simulations (10,000 runs) using Poisson and Log-normal distributions—the exact same actuarial methodology used in catastrophe insurance to quantify probability distributions of loss."</em></td></tr>
+<tr><td><em>"Where does the data come from?"</em></td><td><em>"From tools the enterprise already owns: Tenable/Qualys for vulnerabilities, CMDB/AWS for assets, and CISA/NVD for threat intelligence. Ingested via standard CSVs or API adapters."</em></td></tr>
+<tr><td><em>"Will this system apply changes to production systems automatically?"</em></td><td><em>"Never. Our core architecture enforces human-in-the-loop decision support. Every control recommendation requires explicit human review and authorization."</em></td></tr>
+<tr><td><em>"How is this better than traditional heatmaps?"</em></td><td><em>"Heatmaps are mathematically flawed because multiplying subjective 1-5 scales produces arbitrary rankings. We quantify losses in real currency (₹), allowing real ROI, solvency analysis, and mathematical capital optimization."</em></td></tr>
+</tbody></table></div>
+
+<hr />
+
+<h2 class='section-title'>6. Offline Reference & Downloads</h2>
+
+<ul class='list-bullet'>
+  <li><strong>Interactive Markdown Guide</strong>: <a href='file:///C:/Users/DELL/.gemini/antigravity/brain/0961c136-93e4-4343-b5fc-ecbaaf60d320/PITCHING_AND_DEMO_WALKTHROUGH_GUIDE.md'>PITCHING_AND_DEMO_WALKTHROUGH_GUIDE.md</a></li>
+  <li><strong>Downloadable Board PDF</strong>: <a href='file:///c:/Users/DELL/Desktop/cyber-risk-optimisation/docs/reports/PITCHING_AND_DEMO_WALKTHROUGH_GUIDE.pdf'>PITCHING_AND_DEMO_WALKTHROUGH_GUIDE.pdf</a></li>
+  <li><strong>Full Platform User Guide</strong>: <a href='file:///C:/Users/DELL/.gemini/antigravity/brain/0961c136-93e4-4343-b5fc-ecbaaf60d320/PLATFORM_USER_GUIDE_AND_PANEL_WALKTHROUGH.md'>PLATFORM_USER_GUIDE_AND_PANEL_WALKTHROUGH.md</a></li>
+</ul>
+
+</body>
+</html>
