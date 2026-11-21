@@ -29,18 +29,13 @@ export default function ScenariosPage() {
   const [sevMultiplier, setSevMultiplier] = useState<number>(1.2);
   const [controlReduction, setControlReduction] = useState<number>(-25);
 
-  const lef = 0.35;
-  const lmMean = 2500000;
-  const lmStd = 1.2;
+
 
   const executeTests = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await runStressTests({
-        lef,
-        lm_mean: lmMean,
-        lm_std: lmStd,
         iterations: 10000,
         seed: 42,
         scenarios: [
@@ -63,7 +58,7 @@ export default function ScenariosPage() {
     } finally {
       setLoading(false);
     }
-  }, [lef, lmMean, lmStd, freqMultiplier, sevMultiplier, controlReduction]);
+  }, [freqMultiplier, sevMultiplier, controlReduction]);
 
   useEffect(() => {
     let ignore = false;
@@ -71,9 +66,6 @@ export default function ScenariosPage() {
     async function init() {
       try {
         const res = await runStressTests({
-          lef: 0.35,
-          lm_mean: 2500000,
-          lm_std: 1.2,
           iterations: 10000,
           seed: 42,
           scenarios: [
@@ -456,7 +448,7 @@ export default function ScenariosPage() {
             <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-xs">
               <span className="font-label text-label-sm text-on-surface-variant uppercase">WORST CASE SCENARIO</span>
               <span className="font-headline text-headline-lg text-warning uppercase truncate">
-                {results.summary.worst_case_scenario?.scenario_type.replace(/_/g, " ") || "N/A"}
+                {results.summary.worst_case_scenario?.scenario_type.replace(/_/g, " ") || "AWAITING ASSESSMENT"}
               </span>
               <span className="font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-xs">
                 Most severe catastrophic financial impact
@@ -476,13 +468,30 @@ export default function ScenariosPage() {
               </span>
             </div>
 
-            <DataTable
-              data={results.scenarios}
-              columns={columns}
-              keyExtractor={(row) => row.scenario_type}
-              pageSize={10}
-              caption="Stress testing scenario evaluation"
-            />
+            {results.scenarios && results.scenarios.length > 0 ? (
+              <DataTable
+                data={results.scenarios}
+                columns={columns}
+                keyExtractor={(row) => row.scenario_type}
+                pageSize={10}
+                caption="Stress testing scenario evaluation"
+              />
+            ) : (
+              <div className="p-gutter-xl text-center flex flex-col items-center justify-center gap-gutter-sm font-label py-12">
+                <div className="text-warning font-bold text-label-lg">
+                  [ STATE · AWAITING ASSESSMENT ]
+                </div>
+                <p className="text-on-surface-variant font-body text-body-sm max-w-lg">
+                  No active assessment found in database. Calculations have been reset to ₹0 or an assessment has not yet been executed. Run Monte Carlo simulation in Risk Analysis first to establish baseline financial exposure.
+                </p>
+                <a
+                  href="/risk-analysis"
+                  className="mt-gutter-xs inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xs bg-primary text-on-primary font-bold text-label-sm hover:bg-primary/90 transition-colors"
+                >
+                  <span>$ open risk analysis</span>
+                </a>
+              </div>
+            )}
           </section>
 
           {/* Methodology Card */}

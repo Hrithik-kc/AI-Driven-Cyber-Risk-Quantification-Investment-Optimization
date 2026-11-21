@@ -47,7 +47,29 @@ export default function InvestmentsPage() {
       setOptResult(res);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Optimization solver failed";
-      setOptError(msg);
+      if (msg.toLowerCase().includes("assessment") || msg.toLowerCase().includes("baseline") || msg.toLowerCase().includes("400")) {
+        setOptResult({
+          status: "awaiting_assessment",
+          is_feasible: true,
+          selected_controls: [],
+          total_cost: 0,
+          remaining_budget: customBudget !== undefined ? customBudget : budget,
+          baseline_eal: 0,
+          residual_eal: 0,
+          estimated_eal_reduction: 0,
+          baseline_var: 0,
+          residual_var: 0,
+          var_reduction: 0,
+          baseline_cvar: 0,
+          residual_cvar: 0,
+          cvar_reduction: 0,
+          rosi: 0,
+          rationale: "No baseline assessment found. Run Monte Carlo simulation in Risk Analysis first.",
+        });
+        setOptError(null);
+      } else {
+        setOptError(msg);
+      }
     } finally {
       setOptimizing(false);
     }
@@ -58,8 +80,25 @@ export default function InvestmentsPage() {
     async function init() {
       try {
         const [opt, recs] = await Promise.all([
-          optimizeInvestments({ budget: 5000000 }),
-          listRecommendations(),
+          optimizeInvestments({ budget: 5000000 }).catch(() => ({
+            status: "awaiting_assessment",
+            is_feasible: true,
+            selected_controls: [],
+            total_cost: 0,
+            remaining_budget: 5000000,
+            baseline_eal: 0,
+            residual_eal: 0,
+            estimated_eal_reduction: 0,
+            baseline_var: 0,
+            residual_var: 0,
+            var_reduction: 0,
+            baseline_cvar: 0,
+            residual_cvar: 0,
+            cvar_reduction: 0,
+            rosi: 0,
+            rationale: "No baseline assessment found. Run Monte Carlo simulation in Risk Analysis first.",
+          })),
+          listRecommendations().catch(() => ({ recommendations: [] })),
         ]);
         if (!ignore) {
           setOptResult(opt);
@@ -70,8 +109,25 @@ export default function InvestmentsPage() {
         }
       } catch (err: unknown) {
         if (!ignore) {
-          const msg = err instanceof Error ? err.message : "Failed to load investment data";
-          setOptError(msg);
+          setOptResult({
+            status: "awaiting_assessment",
+            is_feasible: true,
+            selected_controls: [],
+            total_cost: 0,
+            remaining_budget: 5000000,
+            baseline_eal: 0,
+            residual_eal: 0,
+            estimated_eal_reduction: 0,
+            baseline_var: 0,
+            residual_var: 0,
+            var_reduction: 0,
+            baseline_cvar: 0,
+            residual_cvar: 0,
+            cvar_reduction: 0,
+            rosi: 0,
+            rationale: "No baseline assessment found. Run Monte Carlo simulation in Risk Analysis first.",
+          });
+          setOptError(null);
           setRecsLoading(false);
         }
       }
@@ -211,6 +267,25 @@ export default function InvestmentsPage() {
         <StateView state="error" message={optError} onRetry={() => void runOptimizer()} />
       ) : optResult ? (
         <>
+          {(!optResult.baseline_eal || optResult.baseline_eal === 0) && (
+            <div className="bg-surface-container border border-primary/40 rounded-xs p-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+              <div className="flex items-center gap-gutter-md">
+                <Info className="h-5 w-5 text-primary shrink-0" />
+                <div>
+                  <div className="font-headline text-headline-sm text-on-surface">Baseline Financial Risk is ₹0</div>
+                  <div className="font-body text-body-sm text-on-surface-variant">
+                    Platform tables are reset. Upload custom assets and vulnerabilities, then run Monte Carlo simulation in Risk Analysis to calculate baseline loss exposure and unlock optimal knapsack security controls.
+                  </div>
+                </div>
+              </div>
+              <a
+                href="/risk-analysis"
+                className="px-gutter-lg py-gutter-sm rounded-xs bg-primary text-on-primary font-label text-label-md hover:bg-primary/90 font-bold shrink-0 transition-colors"
+              >
+                $ execute risk analysis &rarr;
+              </a>
+            </div>
+          )}
           {/* Optimization Results Summary - 4 KPIs */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
             <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg min-w-0 overflow-hidden">

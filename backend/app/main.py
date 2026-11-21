@@ -147,10 +147,9 @@ class AssessmentOut(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: create DB tables without automatic hardcoded seeds unless requested."""
+    """Startup: create DB tables and ensure candidate controls catalog is seeded if empty."""
     init_db()
-    if os.getenv("ENABLE_DEFAULT_SEED", "false").lower() in ("true", "1", "yes"):
-        _seed_controls_if_empty()
+    _seed_controls_if_empty()
     yield
 
 
@@ -267,11 +266,15 @@ def _seed_controls_if_empty() -> None:
         now = datetime.now(timezone.utc)
         if db.query(Control).count() == 0:
             defaults = [
-                Control(name="WAF", cost=15_000, effectiveness=0.30),
-                Control(name="EDR", cost=25_000, effectiveness=0.25),
-                Control(name="MFA Rollout", cost=10_000, effectiveness=0.20),
-                Control(name="Patch Management", cost=8_000, effectiveness=0.15),
-                Control(name="Security Awareness Training", cost=5_000, effectiveness=0.10),
+                Control(tenant_id="default", name="Immutable Cloud Backups & Instant Restore", cost=450000, effectiveness=0.35),
+                Control(tenant_id="default", name="Next-Gen Web Application Firewall (WAF)", cost=350000, effectiveness=0.30),
+                Control(tenant_id="default", name="EDR / XDR Sensor with Active Isolation", cost=750000, effectiveness=0.25),
+                Control(tenant_id="default", name="Privileged Access Management (PAM / Zero Trust)", cost=600000, effectiveness=0.28),
+                Control(tenant_id="default", name="Enterprise SIEM & 24/7 Managed SOC", cost=900000, effectiveness=0.32),
+                Control(tenant_id="default", name="Adaptive Multi-Factor Authentication (FIDO2)", cost=200000, effectiveness=0.20),
+                Control(tenant_id="default", name="Automated Vulnerability Patching & Orchestration", cost=180000, effectiveness=0.15),
+                Control(tenant_id="default", name="Network Micro-segmentation & ZTNA", cost=500000, effectiveness=0.22),
+                Control(tenant_id="default", name="Security Awareness & Phishing Simulation Training", cost=120000, effectiveness=0.10),
             ]
             db.add_all(defaults)
             db.commit()
@@ -724,12 +727,49 @@ def optimize(
         ass_q = ass_q.filter(Assessment.tenant_id == tenant_id)
     latest: Assessment | None = ass_q.order_by(Assessment.id.desc()).first()
     if latest is None and req.baseline_eal is None:
-        raise HTTPException(
-            status_code=400,
-            detail="No assessment found and no baseline_eal provided. Run /api/assess first.",
+        return OptimizeResponse(
+            status="awaiting_assessment",
+            is_feasible=True,
+            selected_controls=[],
+            total_cost=0.0,
+            remaining_budget=float(req.budget),
+            baseline_eal=0.0,
+            residual_eal=0.0,
+            estimated_eal_reduction=0.0,
+            risk_reduction=0.0,
+            baseline_var=0.0,
+            residual_var=0.0,
+            var_reduction=0.0,
+            baseline_cvar=0.0,
+            residual_cvar=0.0,
+            cvar_reduction=0.0,
+            rosi=0.0,
+            rationale="No baseline risk assessment found in database. Run Monte Carlo simulation on Risk Analysis to calculate baseline EAL before portfolio optimization.",
+            infeasibility_reason=None,
         )
 
     baseline_eal = req.baseline_eal if req.baseline_eal is not None else latest.eal
+    if baseline_eal <= 0.0:
+        return OptimizeResponse(
+            status="zero_risk",
+            is_feasible=True,
+            selected_controls=[],
+            total_cost=0.0,
+            remaining_budget=float(req.budget),
+            baseline_eal=0.0,
+            residual_eal=0.0,
+            estimated_eal_reduction=0.0,
+            risk_reduction=0.0,
+            baseline_var=0.0,
+            residual_var=0.0,
+            var_reduction=0.0,
+            baseline_cvar=0.0,
+            residual_cvar=0.0,
+            cvar_reduction=0.0,
+            rosi=0.0,
+            rationale="Baseline risk exposure is ₹0. No security investments required.",
+            infeasibility_reason=None,
+        )
     baseline_var = latest.var_95 if latest is not None else None
     baseline_cvar = latest.cvar_95 if latest is not None else None
 

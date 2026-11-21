@@ -368,8 +368,17 @@ def process_csv_upload(
         existing_asset_ids = {a[0] for a in existing_assets}
 
     for idx, raw_row in enumerate(records, start=2):
-        cleaned_row, r_errs, r_warns = schema.validate_row(raw_row, row_number=idx)
+        val_res = schema.validate_row(raw_row, row_number=idx)
+        if len(val_res) == 2:
+            cleaned_row, r_errs = val_res
+            r_warns = []
+        else:
+            cleaned_row, r_errs, r_warns = val_res
         warnings.extend(r_warns)
+
+        if not cleaned_row:
+            row_errors.extend(r_errs)
+            continue
 
         # Cross-reference check for vulnerabilities
         if dataset_type == "vulnerabilities" and cleaned_row.get("asset_id"):
@@ -689,4 +698,175 @@ def _build_response(
         "errors": capped_errors,
         "warnings": capped_warnings,
         "source_metadata": source_meta,
+    }
+
+
+def reset_platform_data(
+    db: Session,
+    scope: str = "calculations",
+    preserve_controls: bool = True,
+    preserve_inventory: bool = True,
+    reseed_sample_data: bool = False,
+    tenant_id: str = "default",
+) -> dict[str, Any]:
+    """Wipe operational and calculated datasets, leaving user accounts and tenants intact.
+
+    Supports two explicit scopes (Option B):
+    - 'calculations': Soft reset. Clears all calculated risk simulations, assessments, recommendations,
+      refreshes, and scenarios to ₹0. Preserves all uploaded assets, vulnerabilities, datasets, and controls.
+    - 'factory': Hard reset. Wipes all operational inventory (assets, vulns), datasets, and calculations
+      to 0 rows. Preserves tenants, users, and optionally baseline controls catalog.
+    """
+    from backend.app.models import (
+        Assessment,
+        AssetRecord,
+        VulnerabilityRecord,
+        Dataset,
+        IncidentAssumptionRecord,
+        BusinessServiceRecord,
+        DowntimeAssumptionRecord,
+        RecommendationRecord,
+        FrameworkMappingRecord,
+        ControlMaturityRecord,
+        MonitoringEventRecord,
+        MonitoringAlertRecord,
+        MonitoringExecutionRecord,
+        RiskRefreshRecord,
+        ScenarioRecord,
+        ModelDriftRecord,
+        WebhookDeliveryRecord,
+        WebhookEventRecord,
+        Control,
+    )
+
+    is_soft_reset = (scope == "calculations" or preserve_inventory is True) and not reseed_sample_data
+
+    if is_soft_reset:
+        # Clear only calculation & simulation results; preserve uploaded inventory records
+        models_to_clear = [
+            Assessment,
+            RecommendationRecord,
+            ScenarioRecord,
+            RiskRefreshRecord,
+            ModelDriftRecord,
+            MonitoringEventRecord,
+            MonitoringAlertRecord,
+            MonitoringExecutionRecord,
+            WebhookDeliveryRecord,
+            WebhookEventRecord,
+        ]
+    else:
+        # Hard wipe: clear all operational tables
+        models_to_clear = [
+            Assessment,
+            AssetRecord,
+            VulnerabilityRecord,
+            Dataset,
+            IncidentAssumptionRecord,
+            BusinessServiceRecord,
+            DowntimeAssumptionRecord,
+            RecommendationRecord,
+            FrameworkMappingRecord,
+            ControlMaturityRecord,
+            MonitoringEventRecord,
+            MonitoringAlertRecord,
+            MonitoringExecutionRecord,
+            RiskRefreshRecord,
+            ScenarioRecord,
+            ModelDriftRecord,
+            WebhookDeliveryRecord,
+            WebhookEventRecord,
+        ]
+        if not preserve_controls:
+            models_to_clear.append(Control)
+
+    cleared_counts: dict[str, int] = {}
+    for model in models_to_clear:
+        try:
+            count = db.query(model).count()
+            db.query(model).delete(synchronize_session=False)
+            cleared_counts[model.__tablename__] = count
+        except Exception:
+            pass
+
+    db.commit()
+
+    reseeded = False
+    if reseed_sample_data:
+        sample_dir = Path(__file__).resolve().parent.parent.parent.parent / "data" / "sample"
+        # 1. assets
+        assets_csv = sample_dir / "assets.csv"
+        if assets_csv.exists():
+            with open(assets_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="assets.csv",
+                    content_type="text/csv",
+                    dataset_type="assets",
+                    source_name="Sample Enterprise Inventory",
+                    source_type="asset_inventory",
+                    data_label="synthetic",
+                    allow_partial=True,
+                )
+        # 2. vulnerabilities
+        vulns_csv = sample_dir / "vulnerabilities.csv"
+        if vulns_csv.exists():
+            with open(vulns_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="vulnerabilities.csv",
+                    content_type="text/csv",
+                    dataset_type="vulnerabilities",
+                    source_name="Sample Scanner Feed",
+                    source_type="vulnerability_scanner",
+                    data_label="synthetic",
+                    allow_partial=True,
+                )
+        # 3. controls
+        controls_csv = sample_dir / "controls.csv"
+        if controls_csv.exists() and not preserve_controls:
+            with open(controls_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="controls.csv",
+                    content_type="text/csv",
+                    dataset_type="controls",
+                    source_name="Sample Controls Catalog",
+                    source_type="security_controls",
+                    data_label="observed",
+                    allow_partial=True,
+                )
+        # 4. incident_assumptions
+        inc_csv = sample_dir / "incident_assumptions.csv"
+        if inc_csv.exists():
+            with open(inc_csv, "rb") as f:
+                process_csv_upload(
+                    db=db,
+                    content_bytes=f.read(),
+                    filename="incident_assumptions.csv",
+                    content_type="text/csv",
+                    dataset_type="incident_assumptions",
+                    source_name="Sample Loss Assumptions",
+                    source_type="loss_model",
+                    data_label="user_assumption",
+                    allow_partial=True,
+                )
+        reseeded = True
+
+    if reseeded:
+        msg = "Platform data successfully reset. Standard reference sample datasets reloaded."
+    elif is_soft_reset:
+        msg = "Calculation results and simulations cleared to ₹0. Asset inventory and vulnerability records preserved."
+    else:
+        msg = "Full factory wipe complete. All operational inventory, datasets, and calculations cleared to 0 rows. Ready for new dataset uploads."
+
+    return {
+        "status": "success",
+        "message": msg,
+        "cleared_tables": cleared_counts,
+        "reseeded": reseeded,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }

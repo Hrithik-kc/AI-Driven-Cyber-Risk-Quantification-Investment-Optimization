@@ -56,6 +56,9 @@ class OptimizeInvestmentResponse(BaseModel):
     cvar_reduction: float | None = None
     rationale: str | None = None
     infeasibility_reason: str | None = None
+    rosi: float | None = 0.0
+    net_benefit: float | None = 0.0
+    diminishing_returns: list[Any] | None = []
 
 
 @router.post("/optimize", response_model=OptimizeInvestmentResponse)
