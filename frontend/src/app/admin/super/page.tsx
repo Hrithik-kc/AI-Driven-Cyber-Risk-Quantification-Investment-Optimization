@@ -1,10 +1,29 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { apiClient } from "@/lib/api/client";
-import { Building2, Users, Shield, Plus, CheckCircle, AlertTriangle, Key, RefreshCw, LogOut } from "lucide-react";
+import { fetchSystemHealth, SystemHealthData } from "@/lib/api/health";
+import {
+  Building2,
+  Users,
+  Shield,
+  Plus,
+  Key,
+  RefreshCw,
+  LogOut,
+  Activity,
+  Server,
+  Database,
+  Cpu,
+  Clock,
+  Layers,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+} from "lucide-react";
 
 interface Tenant {
   tenant_id: string;
@@ -23,6 +42,28 @@ interface UserItem {
   is_active: boolean;
 }
 
+function formatUTC(isoString?: string | null): string {
+  if (!isoString) return "N/A";
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString;
+    return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+  } catch {
+    return isoString;
+  }
+}
+
+function formatUptime(seconds?: number): string {
+  if (seconds == null || isNaN(seconds)) return "N/A";
+  if (seconds < 60) return `${Math.round(seconds)}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  if (mins < 60) return `${mins}m ${secs}s`;
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return `${hours}h ${remMins}m`;
+}
+
 export default function SuperAdminPage() {
   const { user, logout } = useAuth();
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -32,6 +73,63 @@ export default function SuperAdminPage() {
   const [newOrgSlug, setNewOrgSlug] = useState("");
   const [newOrgTier, setNewOrgTier] = useState("enterprise");
   const [message, setMessage] = useState<string | null>(null);
+
+  // System Health Monitoring State
+  const [healthData, setHealthData] = useState<SystemHealthData | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const [healthLastChecked, setHealthLastChecked] = useState<string | null>(null);
+
+  const fetchHealth = useCallback(async () => {
+    setHealthLoading(true);
+    setHealthError(null);
+    try {
+      const data = await fetchSystemHealth();
+      setHealthData(data);
+      setHealthLastChecked(new Date().toISOString());
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Failed to reach system health endpoint";
+      setHealthError(errMsg);
+      // Retain last known state or construct explicit Down representation
+      setHealthData((prev) =>
+        prev
+          ? { ...prev, api_status: "down", status: "down" }
+          : {
+              status: "down",
+              api_status: "down",
+              service: "Cyber Risk Quantification Platform",
+              version: "0.1.0",
+              process: {
+                status: "unknown",
+                pid: 0,
+                runtime: "Unknown",
+                uptime_seconds: 0,
+                note: "Unreachable",
+              },
+              database: {
+                status: "disconnected",
+                latency_ms: null,
+                engine: "unknown",
+                error: errMsg,
+              },
+              worker: {
+                status: "not_configured",
+                details: "No background worker daemon configured in runtime",
+              },
+              queue: {
+                status: "not_configured",
+                latency_ms: null,
+                pending_jobs: null,
+                details: "No message queue configured",
+              },
+              timestamp: new Date().toISOString(),
+            }
+      );
+      setHealthLastChecked(new Date().toISOString());
+    } finally {
+      setHealthLoading(false);
+    }
+  }, []);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -56,7 +154,13 @@ export default function SuperAdminPage() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+    fetchHealth();
+  }, [fetchHealth]);
+
+  const handleRefreshAll = () => {
+    fetchData();
+    fetchHealth();
+  };
 
   const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +186,17 @@ export default function SuperAdminPage() {
       }
     }
   };
+
+  // Derive visual status properties
+  const isApiHealthy = healthData?.api_status === "healthy";
+  const isDbConnected = healthData?.database.status === "connected";
+  const isProcessRunning = healthData?.process.status === "running";
+  const overallState =
+    !isApiHealthy || healthError
+      ? "OFFLINE"
+      : !isDbConnected
+      ? "DEGRADED"
+      : "ALL SYSTEMS OPERATIONAL";
 
   return (
     <div className="min-h-screen bg-surface text-on-surface p-6 lg:p-8">
@@ -110,11 +225,11 @@ export default function SuperAdminPage() {
           </div>
           <button
             type="button"
-            onClick={fetchData}
+            onClick={handleRefreshAll}
             className="p-2 border border-outline rounded-xs bg-surface-container hover:text-primary transition-colors"
-            title="Refresh"
+            title="Refresh All Data"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className={`h-4 w-4 ${isLoading || healthLoading ? "animate-spin" : ""}`} />
           </button>
           <Link
             href="/overview"
@@ -169,7 +284,217 @@ export default function SuperAdminPage() {
         </div>
       </div>
 
-      {/* Main Grid: Tenants Table and Provision Form */}
+      {/* ========================================================================= */}
+      {/* SYSTEM HEALTH MONITORING SECTION                                          */}
+      {/* ========================================================================= */}
+      <div className="bg-surface-container-low border border-outline rounded-xs p-5 mb-8">
+        {/* Section Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-outline-variant pb-3 mb-4 gap-3">
+          <div className="flex items-center gap-2.5">
+            <Activity className="h-5 w-5 text-primary" />
+            <h2 className="font-label text-label-md font-bold tracking-wider text-on-surface">
+              SYSTEM HEALTH MONITORING
+            </h2>
+            <span
+              className={`px-2 py-0.5 rounded-xs font-mono text-[11px] font-bold border ${
+                overallState === "ALL SYSTEMS OPERATIONAL"
+                  ? "bg-primary-container text-on-primary-container border-primary"
+                  : overallState === "DEGRADED"
+                  ? "bg-warning-container text-on-warning-container border-warning"
+                  : "bg-error-container text-on-error-container border-error"
+              }`}
+            >
+              {overallState}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-label-xs text-on-surface-variant">
+              LAST CHECK:{" "}
+              <span className="text-on-surface font-semibold">
+                {formatUTC(healthData?.timestamp || healthLastChecked)}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={fetchHealth}
+              disabled={healthLoading}
+              className="flex items-center gap-1.5 px-2.5 py-1 bg-surface-container border border-outline hover:border-primary rounded-xs font-label text-label-xs text-on-surface transition-colors disabled:opacity-50"
+              title="Re-run operational health check"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-primary ${healthLoading ? "animate-spin" : ""}`} />
+              <span>Refresh Health</span>
+            </button>
+          </div>
+        </div>
+
+        {healthError && (
+          <div className="mb-4 p-3 bg-error-container border border-error text-on-error-container rounded-xs font-label text-label-xs flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-error" />
+            <span>
+              <strong>Operational Alert:</strong> {healthError}. Backend API appears unreachable. Verify backend server on port 8000.
+            </span>
+          </div>
+        )}
+
+        {/* 6 Health Indicator Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* 1. Backend API Status */}
+          <div className="p-3.5 bg-surface-container border border-outline rounded-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-label text-label-xs text-on-surface-variant uppercase flex items-center gap-1.5">
+                <Server className="h-4 w-4 text-primary" />
+                Backend API
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-xs font-mono text-[11px] font-bold border ${
+                  isApiHealthy
+                    ? "bg-primary-container text-on-primary-container border-primary"
+                    : "bg-error-container text-on-error-container border-error"
+                }`}
+              >
+                {isApiHealthy ? "Healthy" : "Down"}
+              </span>
+            </div>
+            <div className="font-mono text-label-sm text-on-surface font-semibold">
+              {isApiHealthy ? "HTTP 200 · Responding" : "Connection Refused / Timeout"}
+            </div>
+            <div className="font-label text-[11px] text-on-surface-variant mt-1">
+              Endpoint: /api/v1/admin/system-health
+            </div>
+          </div>
+
+          {/* 2. FastAPI/Uvicorn Process */}
+          <div className="p-3.5 bg-surface-container border border-outline rounded-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-label text-label-xs text-on-surface-variant uppercase flex items-center gap-1.5">
+                <Cpu className="h-4 w-4 text-secondary" />
+                Application Process
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-xs font-mono text-[11px] font-bold border ${
+                  isProcessRunning
+                    ? "bg-primary-container text-on-primary-container border-primary"
+                    : "bg-error-container text-on-error-container border-error"
+                }`}
+              >
+                {healthData?.process.status === "running" ? "Running" : healthData?.process.status || "Unknown"}
+              </span>
+            </div>
+            <div className="font-mono text-label-sm text-on-surface font-semibold truncate">
+              {isProcessRunning
+                ? `PID: ${healthData?.process.pid} · Uptime: ${formatUptime(healthData?.process.uptime_seconds)}`
+                : "Process Unreachable"}
+            </div>
+            <div
+              className="font-label text-[11px] text-on-surface-variant mt-1 truncate"
+              title={healthData?.process.note || "Uvicorn supervisor not independently queried"}
+            >
+              {healthData?.process.note || "Uvicorn supervisor not independently queried"}
+            </div>
+          </div>
+
+          {/* 3. Database Connectivity */}
+          <div className="p-3.5 bg-surface-container border border-outline rounded-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-label text-label-xs text-on-surface-variant uppercase flex items-center gap-1.5">
+                <Database className="h-4 w-4 text-primary" />
+                Database Connectivity
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-xs font-mono text-[11px] font-bold border ${
+                  isDbConnected
+                    ? "bg-primary-container text-on-primary-container border-primary"
+                    : "bg-error-container text-on-error-container border-error"
+                }`}
+              >
+                {isDbConnected ? "Connected" : "Disconnected"}
+              </span>
+            </div>
+            <div className="font-mono text-label-sm text-on-surface font-semibold">
+              {isDbConnected
+                ? `Ping: ${healthData?.database.latency_ms ?? 0} ms (${healthData?.database.engine?.toUpperCase()})`
+                : healthData?.database.error || "Query check failed"}
+            </div>
+            <div className="font-label text-[11px] text-on-surface-variant mt-1">
+              Probe: SELECT 1 (Non-blocking query)
+            </div>
+          </div>
+
+          {/* 4. Background Worker Status */}
+          <div className="p-3.5 bg-surface-container border border-outline rounded-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-label text-label-xs text-on-surface-variant uppercase flex items-center gap-1.5">
+                <Layers className="h-4 w-4 text-on-surface-variant" />
+                Background Worker
+              </span>
+              <span className="px-2 py-0.5 rounded-xs font-mono text-[11px] font-semibold bg-surface-dim border border-outline text-on-surface-variant">
+                {healthData?.worker.status === "running"
+                  ? "Running"
+                  : healthData?.worker.status === "stopped"
+                  ? "Stopped"
+                  : "Not Configured"}
+              </span>
+            </div>
+            <div className="font-mono text-label-sm text-on-surface font-semibold">
+              {healthData?.worker.status === "not_configured"
+                ? "Not Configured"
+                : healthData?.worker.status || "Unknown"}
+            </div>
+            <div
+              className="font-label text-[11px] text-on-surface-variant mt-1 truncate"
+              title={healthData?.worker.details || "No worker daemon configured in runtime"}
+            >
+              {healthData?.worker.details || "No worker daemon configured in runtime"}
+            </div>
+          </div>
+
+          {/* 5. Worker Queue Latency */}
+          <div className="p-3.5 bg-surface-container border border-outline rounded-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-label text-label-xs text-on-surface-variant uppercase flex items-center gap-1.5">
+                <Activity className="h-4 w-4 text-on-surface-variant" />
+                Worker Queue Latency
+              </span>
+              <span className="px-2 py-0.5 rounded-xs font-mono text-[11px] font-semibold bg-surface-dim border border-outline text-on-surface-variant">
+                {healthData?.queue.latency_ms != null ? `${healthData.queue.latency_ms} ms` : "N/A"}
+              </span>
+            </div>
+            <div className="font-mono text-label-sm text-on-surface font-semibold">
+              {healthData?.queue.latency_ms != null ? `${healthData.queue.latency_ms} ms` : "Not Configured"}
+            </div>
+            <div
+              className="font-label text-[11px] text-on-surface-variant mt-1 truncate"
+              title={healthData?.queue.details || "No message queue configured"}
+            >
+              {healthData?.queue.details || "No message queue configured"}
+            </div>
+          </div>
+
+          {/* 6. Last Health Check Timestamp */}
+          <div className="p-3.5 bg-surface-container border border-outline rounded-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-label text-label-xs text-on-surface-variant uppercase flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-primary" />
+                Last Health Check
+              </span>
+              <span className="px-2 py-0.5 rounded-xs font-mono text-[11px] font-semibold bg-surface-dim border border-outline text-on-surface-variant">
+                UTC
+              </span>
+            </div>
+            <div className="font-mono text-label-xs text-on-surface font-semibold truncate">
+              {formatUTC(healthData?.timestamp || healthLastChecked)}
+            </div>
+            <div className="font-label text-[11px] text-on-surface-variant mt-1">
+              Standard: ISO 8601 UTC
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* MAIN GRID: TENANTS TABLE AND PROVISION FORM                                */}
+      {/* ========================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
         {/* Tenants List */}
         <div className="lg:col-span-2 bg-surface-container-low border border-outline rounded-xs p-5">

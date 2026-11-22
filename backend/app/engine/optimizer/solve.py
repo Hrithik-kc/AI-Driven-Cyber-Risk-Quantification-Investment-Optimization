@@ -255,6 +255,8 @@ def optimize_control_portfolio(
             "baseline_cvar": round(baseline_cvar, 2) if baseline_cvar is not None else None,
             "residual_cvar": round(baseline_cvar, 2) if baseline_cvar is not None else None,
             "cvar_reduction": 0.0 if baseline_cvar is not None else None,
+            "rosi": 0.0,
+            "net_benefit": 0.0,
             "rationale": "No feasible control portfolio could be selected under configured constraints.",
             "infeasibility_reason": reason,
         }
@@ -358,7 +360,7 @@ def optimize_control_portfolio(
 
     if var_values is None:
         return _infeasible_response(
-            f"Solver status '{status_name}': Constraints could not be satisfied within budget ${budget:,.2f}."
+            f"Solver status '{status_name}': Constraints could not be satisfied within budget ₹{budget:,.2f}."
         )
 
     # Collect selected controls
@@ -384,7 +386,7 @@ def optimize_control_portfolio(
 
             cost = cost_map[cid]
             red = eal_reduction_map[cid]
-            reasons.append(f"Reduces EAL by ${red:,.2f} at cost ${cost:,.2f}")
+            reasons.append(f"Reduces annual loss exposure by ₹{red:,.0f} at cost ₹{cost:,.0f}")
 
             ctrl_copy = dict(ctrl)
             ctrl_copy["rationale"] = "; ".join(reasons)
@@ -395,7 +397,7 @@ def optimize_control_portfolio(
     # Safety check: Spend must NEVER exceed budget
     if total_cost > budget + 1e-5:
         return _infeasible_response(
-            f"Optimization portfolio cost ${total_cost:,.2f} exceeded budget ${budget:,.2f}."
+            f"Optimization portfolio cost ₹{total_cost:,.2f} exceeded budget ₹{budget:,.2f}."
         )
 
     # Cap estimated reduction at baseline EAL (cannot reduce loss below zero)
@@ -417,12 +419,12 @@ def optimize_control_portfolio(
     if selected:
         overall_rationale = (
             f"Recommended portfolio of {len(selected)} control(s) minimizes residual EAL to "
-            f"${residual_eal:,.2f} (EAL reduction: ${capped_reduction:,.2f}) for total cost of "
-            f"${total_cost:,.2f}, leaving ${remaining_budget:,.2f} remaining budget."
+            f"₹{residual_eal:,.2f} (EAL reduction: ₹{capped_reduction:,.2f}) for total cost of "
+            f"₹{total_cost:,.2f}, leaving ₹{remaining_budget:,.2f} remaining budget."
         )
     else:
         overall_rationale = (
-            f"No candidate controls selected. Residual EAL remains at baseline ${residual_eal:,.2f}."
+            f"No candidate controls selected. Residual EAL remains at baseline ₹{residual_eal:,.2f}."
         )
 
     return {
@@ -440,6 +442,8 @@ def optimize_control_portfolio(
         "baseline_cvar": round(baseline_cvar, 2) if baseline_cvar is not None else None,
         "residual_cvar": res_cvar,
         "cvar_reduction": cvar_red,
+        "rosi": round((capped_reduction - total_cost) / total_cost, 4) if total_cost > 0 else 0.0,
+        "net_benefit": round(capped_reduction - total_cost, 2),
         "rationale": overall_rationale,
         "infeasibility_reason": None,
     }

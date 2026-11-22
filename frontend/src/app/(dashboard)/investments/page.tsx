@@ -25,7 +25,7 @@ function getAsciiBar(pct: number): string {
 
 export default function InvestmentsPage() {
   // Optimizer state
-  const [budget, setBudget] = useState<number>(5000000);
+  const [budget, setBudget] = useState<number>(2000000);
   const [optResult, setOptResult] = useState<OptimizationResult | null>(null);
   const [optimizing, setOptimizing] = useState(false);
   const [optError, setOptError] = useState<string | null>(null);
@@ -80,12 +80,12 @@ export default function InvestmentsPage() {
     async function init() {
       try {
         const [opt, recs] = await Promise.all([
-          optimizeInvestments({ budget: 5000000 }).catch(() => ({
+          optimizeInvestments({ budget: 2000000 }).catch(() => ({
             status: "awaiting_assessment",
             is_feasible: true,
             selected_controls: [],
             total_cost: 0,
-            remaining_budget: 5000000,
+            remaining_budget: 2000000,
             baseline_eal: 0,
             residual_eal: 0,
             estimated_eal_reduction: 0,
@@ -384,7 +384,7 @@ export default function InvestmentsPage() {
                               <div className="text-on-surface font-semibold">{ctrl.name}</div>
                               {ctrl.rationale && (
                                 <div className="text-[11px] text-on-surface-variant mt-0.5">
-                                  {ctrl.rationale}
+                                  {ctrl.rationale.replace(/\$/g, "₹")}
                                 </div>
                               )}
                             </td>

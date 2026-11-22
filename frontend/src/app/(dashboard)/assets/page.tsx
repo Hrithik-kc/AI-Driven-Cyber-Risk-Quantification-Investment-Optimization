@@ -70,8 +70,12 @@ export default function AssetsPage() {
       setTotalCount(res.total || fetched.length || 0);
       if (fetched.length > 0) {
         setSelectedAssetId(fetched[0].asset_id);
-        const detail = await getAsset(fetched[0].asset_id);
-        setAssetDetail(detail as AssetWithVulns);
+        try {
+          const detail = await getAsset(fetched[0].asset_id);
+          setAssetDetail(detail as AssetWithVulns);
+        } catch {
+          // Non-fatal: do not block asset inventory list rendering
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load assets";
@@ -399,7 +403,7 @@ export default function AssetsPage() {
           {loading ? (
             <StateView state="loading" message="Loading asset inventory records..." />
           ) : error ? (
-            <StateView state="error" message={error} onRetry={handleRefresh} />
+            <StateView state="error" title="Asset Inventory Temporarily Unavailable" message={error} onRetry={handleRefresh} />
           ) : filteredAssets.length === 0 ? (
             <StateView
               state="empty"

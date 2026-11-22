@@ -115,6 +115,9 @@ def list_assets(
 
     return {
         "status": "success",
+        "total": total,
+        "page": page,
+        "page_size": page_size,
         "pagination": {
             "page": page,
             "page_size": page_size,

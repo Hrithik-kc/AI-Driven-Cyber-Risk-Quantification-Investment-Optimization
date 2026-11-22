@@ -74,7 +74,7 @@ export function StateView({
         <div className="flex flex-col gap-gutter-sm">
           <span className="font-label text-label-sm text-error">[ STATE · ENGINE UNREACHABLE ]</span>
           <h2 className="font-headline text-headline-md text-on-surface">
-            {title || "Simulation Service Unavailable"}
+            {title || "Service Temporarily Unavailable"}
           </h2>
           <p className="font-body text-body-sm text-on-surface-variant max-w-2xl leading-relaxed">
             {message || "Unable to reach the quantification service at /api/health. Telemetry and calculations remain cached or offline."}

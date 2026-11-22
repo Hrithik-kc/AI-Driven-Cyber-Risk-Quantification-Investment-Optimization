@@ -2,56 +2,43 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  FileText,
   FileSpreadsheet,
-  AlertCircle,
+  FileText,
+  Download,
   CheckCircle2,
+  AlertCircle,
+  FileCheck,
+  Shield,
+  Layers,
   Info,
+  Activity,
 } from "lucide-react";
 import { exportReportCsv, exportReportPdf } from "@/lib/api/reports";
 import { getAssessmentsHistory, AssessmentRecordItem } from "@/lib/api/history";
-import { formatINR } from "@/lib/format";
-
-interface ExportHistoryItem {
-  id: string;
-  filename: string;
-  format: "PDF" | "CSV";
-  timestamp: string;
-}
+import { formatINR, formatShortDate } from "@/lib/format";
 
 export default function ReportsPage() {
-  const [reportTitle] = useState("Cyber Risk Quantification & Remediation Report");
+  const [title, setTitle] = useState("Cyber Risk Quantification & Investment Optimization Report");
   const [downloadingCsv, setDownloadingCsv] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [latestAssessment, setLatestAssessment] = useState<AssessmentRecordItem | null>(null);
 
-  // Section checkboxes
-  const [includeExecutive, setIncludeExecutive] = useState(true);
-  const [includeExposures, setIncludeExposures] = useState(true);
-  const [includeControls, setIncludeControls] = useState(true);
-  const [includeGovernance, setIncludeGovernance] = useState(true);
-
-  // Export history in local session
-  const [exports, setExports] = useState<ExportHistoryItem[]>([]);
-
   useEffect(() => {
-    let ignore = false;
     async function loadLatest() {
       try {
         const history = await getAssessmentsHistory();
-        if (!ignore && Array.isArray(history) && history.length > 0) {
-          setLatestAssessment(history[history.length - 1]);
+        if (Array.isArray(history) && history.length > 0) {
+          // Sort by id desc to guarantee newest assessment
+          const sorted = [...history].sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+          setLatestAssessment(sorted[0]);
         }
       } catch {
         // Fallback gracefully
       }
     }
-    void loadLatest();
-    return () => {
-      ignore = true;
-    };
+    loadLatest();
   }, []);
 
   const handleDownloadCsv = async () => {
@@ -59,7 +46,7 @@ export default function ReportsPage() {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      const payload: { title: string; assessment?: Record<string, unknown> } = { title: reportTitle };
+      const payload: { title: string; assessment?: any } = { title };
       if (latestAssessment) {
         payload.assessment = {
           ...latestAssessment,
@@ -69,24 +56,13 @@ export default function ReportsPage() {
       const blob = await exportReportCsv(payload);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const filename = `cyber_risk_audit_${Date.now()}.csv`;
       a.href = url;
-      a.download = filename;
+      a.download = `cyber_risk_assessment_${Date.now()}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-
       setStatusMessage("Audit CSV exported successfully with quantitative metrics.");
-      setExports((prev) => [
-        {
-          id: String(Date.now()),
-          filename,
-          format: "CSV",
-          timestamp: new Date().toLocaleTimeString(),
-        },
-        ...prev,
-      ]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "CSV export failed";
       setErrorMessage(msg);
@@ -100,7 +76,7 @@ export default function ReportsPage() {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      const payload: { title: string; assessment?: Record<string, unknown> } = { title: reportTitle };
+      const payload: { title: string; assessment?: any } = { title };
       if (latestAssessment) {
         payload.assessment = {
           ...latestAssessment,
@@ -110,24 +86,13 @@ export default function ReportsPage() {
       const blob = await exportReportPdf(payload);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const filename = `cyber_risk_executive_report_${Date.now()}.pdf`;
       a.href = url;
-      a.download = filename;
+      a.download = `cyber_risk_executive_report_${Date.now()}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-
-      setStatusMessage("Executive PDF report generated and downloaded.");
-      setExports((prev) => [
-        {
-          id: String(Date.now()),
-          filename,
-          format: "PDF",
-          timestamp: new Date().toLocaleTimeString(),
-        },
-        ...prev,
-      ]);
+      setStatusMessage("Executive PDF report generated and downloaded with full risk & portfolio sections.");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "PDF export failed";
       setErrorMessage(msg);
@@ -137,170 +102,181 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-gutter-xl min-w-0">
-      {/* Title */}
-      <div className="border-b border-outline pb-gutter-md">
-        <h1 className="font-headline text-headline-lg text-on-surface">Report Generator &amp; Export</h1>
-        <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
-          Produce audit-ready financial risk documentation and remediation packages in PDF and CSV format.
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Reports & Export Center
+        </h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          Export formal executive summaries, quantitative findings, and audit evidence in PDF and CSV formats (FR-18).
         </p>
       </div>
 
       {statusMessage && (
-        <div className="bg-primary-container/40 border border-primary text-on-primary-container p-gutter-md rounded-xs flex items-center gap-gutter-sm font-label text-label-sm">
-          <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3 text-xs text-emerald-800 dark:text-emerald-300">
+          <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
           <span>{statusMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="bg-error-container/40 border border-error text-on-error-container p-gutter-md rounded-xs flex items-center gap-gutter-sm font-label text-label-sm">
-          <AlertCircle className="h-4 w-4 text-error shrink-0" />
+        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center gap-3 text-xs text-rose-800 dark:text-rose-300">
+          <AlertCircle className="h-5 w-5 text-rose-500 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      <main className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-xl items-start">
-        {/* Report Builder */}
-        <section className="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-lg">
+      {/* Configuration & Active Assessment Card */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+            Document Configuration
+          </h2>
           <div>
-            <h2 className="font-headline text-headline-md text-on-surface">Report Builder</h2>
-            <p className="font-label text-label-sm text-on-surface-variant mt-0.5">
-              Select sections and export format for executive or compliance submission
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Report Document Title
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
+          <div className="flex items-center gap-2 mb-2">
+            <Activity className="h-4 w-4 text-indigo-500" />
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-white">Active Assessment</h3>
+          </div>
+          {latestAssessment ? (
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between text-slate-500">
+                <span>Baseline Run:</span>
+                <span className="font-mono font-medium text-slate-900 dark:text-slate-100">#{latestAssessment.id}</span>
+              </div>
+              <div className="flex justify-between text-slate-500">
+                <span>Expected Loss (EAL):</span>
+                <span className="font-semibold text-indigo-600 dark:text-indigo-400">{formatINR(latestAssessment.eal)}</span>
+              </div>
+              <div className="flex justify-between text-slate-500">
+                <span>VaR (95% tail):</span>
+                <span className="font-mono text-amber-600 dark:text-amber-400">{formatINR(latestAssessment.var_95)}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">Loading latest quantitative assessment...</p>
+          )}
+        </div>
+      </div>
+
+      {/* Export Options Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* PDF Card */}
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400">
+                <FileText className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
+                  Executive PDF Risk Assessment
+                </h3>
+                <span className="text-xs text-slate-500">Board-ready multi-section report</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Includes executive risk summary, baseline vs residual EAL, VaR-95% tail risk, budget optimization recommendations, and NIST CSF 2.0 governance gap breakdown.
             </p>
+
+            <ul className="text-xs text-slate-500 space-y-1.5 pt-2">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Section 1: Quantitative Risk Assessment (Monte Carlo metrics)
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Section 2: Recommended Control Portfolio & Cost Allocation
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Section 3: Statutory Decision-Support Governance Notice
+              </li>
+            </ul>
           </div>
 
-          <div className="flex flex-col gap-gutter-sm font-label text-label-sm">
-            <span className="text-on-surface-variant uppercase text-label-xs font-semibold">
-              Include Document Sections
-            </span>
-            <label className="flex items-center gap-gutter-sm cursor-pointer hover:text-on-surface">
-              <input
-                type="checkbox"
-                checked={includeExecutive}
-                onChange={(e) => setIncludeExecutive(e.target.checked)}
-                className="rounded-xs bg-surface-dim border-outline text-primary focus:ring-0"
-              />
-              <span>Executive Financial Summary (EAL, VaR, CVaR, ROSI)</span>
-            </label>
-            <label className="flex items-center gap-gutter-sm cursor-pointer hover:text-on-surface">
-              <input
-                type="checkbox"
-                checked={includeExposures}
-                onChange={(e) => setIncludeExposures(e.target.checked)}
-                className="rounded-xs bg-surface-dim border-outline text-primary focus:ring-0"
-              />
-              <span>Top Exposures &amp; KEV Prioritization</span>
-            </label>
-            <label className="flex items-center gap-gutter-sm cursor-pointer hover:text-on-surface">
-              <input
-                type="checkbox"
-                checked={includeControls}
-                onChange={(e) => setIncludeControls(e.target.checked)}
-                className="rounded-xs bg-surface-dim border-outline text-primary focus:ring-0"
-              />
-              <span>Recommended Control Portfolio (Pending Human Review)</span>
-            </label>
-            <label className="flex items-center gap-gutter-sm cursor-pointer hover:text-on-surface">
-              <input
-                type="checkbox"
-                checked={includeGovernance}
-                onChange={(e) => setIncludeGovernance(e.target.checked)}
-                className="rounded-xs bg-surface-dim border-outline text-primary focus:ring-0"
-              />
-              <span>NIST CSF 2.0 Governance Mapping</span>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-gutter-md pt-gutter-sm border-t border-outline-variant">
+          <div className="pt-6">
             <button
-              type="button"
               onClick={handleDownloadPdf}
               disabled={downloadingPdf}
-              className="px-gutter-lg py-gutter-sm rounded-xs bg-primary text-on-primary font-label text-label-md border border-primary hover:bg-primary/90 transition-colors disabled:opacity-50 font-bold flex items-center gap-2"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 text-white shadow-md disabled:opacity-50 transition-colors cursor-pointer"
             >
-              <FileText className="h-4 w-4" />
-              <span>{downloadingPdf ? "$ generating..." : "$ export pdf"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
-              disabled={downloadingCsv}
-              className="px-gutter-lg py-gutter-sm rounded-xs bg-surface-container border border-outline hover:border-secondary text-on-surface font-label text-label-md transition-colors disabled:opacity-50 font-bold flex items-center gap-2"
-            >
-              <FileSpreadsheet className="h-4 w-4 text-secondary" />
-              <span>{downloadingCsv ? "$ exporting..." : "$ export csv"}</span>
+              <Download className={`h-4 w-4 ${downloadingPdf ? "animate-spin" : ""}`} />
+              {downloadingPdf ? "Compiling PDF via ReportLab..." : "Download Executive PDF"}
             </button>
           </div>
-        </section>
-
-        {/* Preview Card & History */}
-        <div className="flex flex-col gap-gutter-lg">
-          <section className="bg-surface-container border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex justify-between items-center border-b border-outline-variant pb-gutter-sm font-label text-label-sm">
-              <span className="text-primary font-bold">PREVIEW · EXECUTIVE_BRIEF</span>
-              <span className="text-on-surface-variant font-mono">
-                {latestAssessment ? `RUN-#${latestAssessment.id}` : "NO RECORDED RUN"}
-              </span>
-            </div>
-
-            <div className="font-label text-label-sm text-on-surface flex flex-col gap-gutter-sm">
-              {latestAssessment ? (
-                <div className="space-y-1">
-                  <div>
-                    <span className="text-on-surface-variant">Residual EAL: </span>
-                    <strong className="text-primary font-mono">{formatINR(latestAssessment.eal)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-on-surface-variant">VaR-95%: </span>
-                    <strong className="text-warning font-mono">{formatINR(latestAssessment.var_95)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-on-surface-variant">CVaR-95%: </span>
-                    <strong className="text-error font-mono">{formatINR(latestAssessment.cvar_95)}</strong>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-on-surface-variant">No baseline assessment run recorded yet.</p>
-              )}
-
-              <div className="bg-warning-container/30 border border-warning rounded-xs p-gutter-sm font-label text-label-xs text-on-warning-container mt-2">
-                Disclaimer: All risk, financial, optimization and framework-coverage outputs are estimates requiring qualified human review.
-              </div>
-            </div>
-          </section>
-
-          {/* Export History */}
-          <section className="bg-surface-container-low border border-outline rounded-sm overflow-hidden flex flex-col">
-            <div className="px-gutter-lg py-gutter-md border-b border-outline font-title text-title-md text-on-surface">
-              Session Export History
-            </div>
-            {exports.length === 0 ? (
-              <div className="p-gutter-md text-center font-label text-label-sm text-on-surface-variant">
-                No reports exported in this session yet.
-              </div>
-            ) : (
-              <div className="divide-y divide-outline-variant font-label text-label-sm">
-                {exports.map((item) => (
-                  <div key={item.id} className="px-gutter-lg py-gutter-sm flex items-center justify-between">
-                    <span className="text-on-surface font-mono text-[11px]">{item.filename}</span>
-                    <span className="text-on-surface-variant text-[11px]">{item.timestamp}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
-      </main>
 
-      {/* Audit Notice */}
-      <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex items-start gap-gutter-sm font-label text-label-sm">
-        <Info className="h-4 w-4 text-secondary shrink-0 mt-0.5" />
-        <div className="text-on-surface-variant space-y-0.5">
-          <span className="font-bold text-on-surface block">Export Governance (PRD FR-34)</span>
-          <p>
-            Exported PDFs and CSVs carry metadata identifiers matching the active simulation dataset and model configuration to guarantee regulatory audit reproducibility.
-          </p>
+        {/* CSV Card */}
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400">
+                <FileSpreadsheet className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
+                  Comprehensive Audit CSV Export
+                </h3>
+                <span className="text-xs text-slate-500">Machine-readable data export</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Raw tabular dataset export including simulation iteration outputs, full control portfolio parameters, asset exposure values, and data provenance audit tags.
+            </p>
+
+            <ul className="text-xs text-slate-500 space-y-1.5 pt-2">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Quantitative parameter inputs (LEF, Mean Loss, Std Dev)
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Selected controls portfolio & ROSI calculation
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                Auditability provenance tags & timestamps
+              </li>
+            </ul>
+          </div>
+
+          <div className="pt-6">
+            <button
+              onClick={handleDownloadCsv}
+              disabled={downloadingCsv}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-md disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Download className={`h-4 w-4 ${downloadingCsv ? "animate-spin" : ""}`} />
+              {downloadingCsv ? "Generating CSV..." : "Download Comprehensive CSV"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Provenance and Disclaimer Note */}
+      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
+        <Info className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
+        <div className="text-xs text-slate-600 dark:text-slate-400">
+          <span className="font-semibold text-slate-900 dark:text-slate-200 block mb-0.5">
+            Auditability & Export Guarantee (PRD Section 11)
+          </span>
+          All exported reports include dataset hashes, RNG simulation seeds, modeling assumptions, and explicit provenance tags distinguishing observed organizational telemetry from synthetic demonstration inputs.
         </div>
       </div>
     </div>

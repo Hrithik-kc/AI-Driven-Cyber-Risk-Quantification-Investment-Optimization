@@ -31,22 +31,25 @@ export default function ScenariosPage() {
 
 
 
-  const executeTests = useCallback(async () => {
+  const executeTests = useCallback(async (overrides?: { freq?: number; sev?: number; ctrl?: number }) => {
     setLoading(true);
     setError(null);
+    const f = overrides?.freq !== undefined ? overrides.freq : freqMultiplier;
+    const s = overrides?.sev !== undefined ? overrides.sev : sevMultiplier;
+    const c = overrides?.ctrl !== undefined ? overrides.ctrl : controlReduction;
     try {
       const res = await runStressTests({
         iterations: 10000,
         seed: 42,
         scenarios: [
-          { scenario_type: "increased_threat_frequency", frequency_multiplier: freqMultiplier },
-          { scenario_type: "reduced_control_effectiveness", effectiveness_multiplier: Math.max(0.1, 1 + controlReduction / 100) },
-          { scenario_type: "increased_loss_severity", severity_multiplier: sevMultiplier },
+          { scenario_type: "increased_threat_frequency", frequency_multiplier: f },
+          { scenario_type: "reduced_control_effectiveness", effectiveness_multiplier: Math.max(0.1, 1 + c / 100) },
+          { scenario_type: "increased_loss_severity", severity_multiplier: s },
           {
             scenario_type: "combined_stress",
-            frequency_multiplier: freqMultiplier,
-            severity_multiplier: sevMultiplier,
-            effectiveness_multiplier: Math.max(0.1, 1 + controlReduction / 100),
+            frequency_multiplier: f,
+            severity_multiplier: s,
+            effectiveness_multiplier: Math.max(0.1, 1 + c / 100),
           },
           { scenario_type: "control_failure", failed_controls: ["ALL"] },
         ],
@@ -92,27 +95,34 @@ export default function ScenariosPage() {
   }, []);
 
   const applyPreset = (preset: "2x_freq" | "half_controls" | "severe_loss" | "combined" | "reset") => {
+    let f = 1.0;
+    let s = 1.0;
+    let c = 0;
     if (preset === "2x_freq") {
-      setFreqMultiplier(2.0);
-      setSevMultiplier(1.0);
-      setControlReduction(0);
+      f = 2.0;
+      s = 1.0;
+      c = 0;
     } else if (preset === "half_controls") {
-      setFreqMultiplier(1.0);
-      setSevMultiplier(1.0);
-      setControlReduction(-50);
+      f = 1.0;
+      s = 1.0;
+      c = -50;
     } else if (preset === "severe_loss") {
-      setFreqMultiplier(1.0);
-      setSevMultiplier(1.8);
-      setControlReduction(0);
+      f = 1.0;
+      s = 1.8;
+      c = 0;
     } else if (preset === "combined") {
-      setFreqMultiplier(2.0);
-      setSevMultiplier(1.5);
-      setControlReduction(-50);
+      f = 2.0;
+      s = 1.5;
+      c = -50;
     } else if (preset === "reset") {
-      setFreqMultiplier(1.0);
-      setSevMultiplier(1.0);
-      setControlReduction(0);
+      f = 1.0;
+      s = 1.0;
+      c = 0;
     }
+    setFreqMultiplier(f);
+    setSevMultiplier(s);
+    setControlReduction(c);
+    executeTests({ freq: f, sev: s, ctrl: c });
   };
 
   const columns: Column<StressedScenarioResult>[] = [
@@ -198,7 +208,7 @@ export default function ScenariosPage() {
 
         <button
           type="button"
-          onClick={executeTests}
+          onClick={() => void executeTests()}
           disabled={loading}
           className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-lg border border-primary hover:bg-on-primary-container disabled:opacity-50 transition-colors"
         >

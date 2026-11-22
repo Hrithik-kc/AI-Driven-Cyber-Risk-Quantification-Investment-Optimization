@@ -363,7 +363,7 @@ export default function VulnerabilitiesPage() {
           {loading ? (
             <StateView state="loading" message="Loading vulnerability registry findings..." />
           ) : error ? (
-            <StateView state="error" message={error} onRetry={handleRefresh} />
+            <StateView state="error" title="Vulnerability Repository Temporarily Unavailable" message={error} onRetry={handleRefresh} />
           ) : filteredVulns.length === 0 ? (
             <StateView
               state="empty"
