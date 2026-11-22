@@ -23,7 +23,8 @@ def test_validate_valid_control_row(schema):
         "maturity_level": "3",
         "status": "active",
     }
-    normalized, issues = schema.validate_row(row, row_number=2)
+    res = schema.validate_row(row, row_number=2)
+    normalized, issues = res[0], res[1]
     assert len(issues) == 0
     assert normalized is not None
     assert normalized["control_id"] == "CTRL-901"
@@ -40,7 +41,8 @@ def test_validate_missing_control_id(schema):
         "cost_inr": "500000",
         "effectiveness_assumption": "0.35",
     }
-    normalized, issues = schema.validate_row(row, row_number=2)
+    res = schema.validate_row(row, row_number=2)
+    normalized, issues = res[0], res[1]
     assert normalized is None
     assert any(i.code == "REQUIRED_FIELD_EMPTY" and i.column == "control_id" for i in issues)
 
@@ -53,7 +55,8 @@ def test_validate_negative_cost(schema):
         "cost_inr": "-1000",
         "effectiveness_assumption": "0.20",
     }
-    normalized, issues = schema.validate_row(row, row_number=2)
+    res = schema.validate_row(row, row_number=2)
+    normalized, issues = res[0], res[1]
     assert normalized is None
     assert any(i.code == "INVALID_COST" for i in issues)
 
@@ -66,7 +69,8 @@ def test_validate_invalid_effectiveness(schema):
         "cost_inr": "10000",
         "effectiveness_assumption": "1.50",
     }
-    normalized, issues = schema.validate_row(row, row_number=2)
+    res = schema.validate_row(row, row_number=2)
+    normalized, issues = res[0], res[1]
     assert normalized is None
     assert any(i.code == "INVALID_EFFECTIVENESS" for i in issues)
 
@@ -80,7 +84,8 @@ def test_validate_invalid_maturity_level(schema):
         "effectiveness_assumption": "0.25",
         "maturity_level": "9",
     }
-    normalized, issues = schema.validate_row(row, row_number=2)
+    res = schema.validate_row(row, row_number=2)
+    normalized, issues = res[0], res[1]
     assert normalized is None
     assert any(i.code == "INVALID_MATURITY" for i in issues)
 
