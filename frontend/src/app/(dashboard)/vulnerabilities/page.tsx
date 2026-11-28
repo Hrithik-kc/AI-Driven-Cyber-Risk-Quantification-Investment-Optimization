@@ -2,24 +2,29 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
-  ShieldAlert,
   Flame,
-  Search,
-  Filter,
   RefreshCw,
   ExternalLink,
-  AlertTriangle,
-  CheckCircle2,
+  X,
 } from "lucide-react";
 import {
   listVulnerabilities,
   VulnerabilityRecordItem,
 } from "@/lib/api/vulnerabilities";
-import { MetricCard } from "@/components/ui/MetricCard";
 import { DataTable, Column } from "@/components/tables/DataTable";
 import { DataLabelBadge } from "@/components/status/DataLabelBadge";
 import { StateView } from "@/components/status/StateView";
 import { formatDate } from "@/lib/format";
+
+function renderAsciiScoreBar(score: number | null | undefined, totalSlots = 10): string {
+  if (score === null || score === undefined || isNaN(score)) {
+    return `[${"░".repeat(totalSlots)}]`;
+  }
+  const clamped = Math.max(0, Math.min(10, score));
+  const filled = Math.round((clamped / 10) * totalSlots);
+  const empty = Math.max(0, totalSlots - filled);
+  return `[${"█".repeat(filled)}${"░".repeat(empty)}]`;
+}
 
 export default function VulnerabilitiesPage() {
   const [vulns, setVulns] = useState<VulnerabilityRecordItem[]>([]);
@@ -33,7 +38,10 @@ export default function VulnerabilitiesPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
 
-  const fetchVulns = useCallback(async () => {
+  // Selected vulnerability for detail drawer
+  const [selectedVulnKey, setSelectedVulnKey] = useState<string | null>(null);
+
+  const handleRefresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -44,8 +52,13 @@ export default function VulnerabilitiesPage() {
         status: statusFilter !== "all" ? statusFilter : undefined,
         severity: severityFilter !== "all" ? severityFilter : undefined,
       });
-      setVulns(res.vulnerabilities || []);
-      setTotalCount(res.total || res.vulnerabilities?.length || 0);
+      const fetched = res.vulnerabilities || [];
+      setVulns(fetched);
+      setTotalCount(res.total || fetched.length || 0);
+
+      if (fetched.length > 0) {
+        setSelectedVulnKey(`${fetched[0].cve_id}-${fetched[0].asset_id}`);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load vulnerability findings";
       setError(msg);
@@ -55,8 +68,43 @@ export default function VulnerabilitiesPage() {
   }, [kevFilter, statusFilter, severityFilter]);
 
   useEffect(() => {
-    fetchVulns();
-  }, [fetchVulns]);
+    let ignore = false;
+
+    async function init() {
+      try {
+        const res = await listVulnerabilities({
+          page: 1,
+          page_size: 100,
+          known_exploited: kevFilter === "all" ? undefined : kevFilter === "yes",
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          severity: severityFilter !== "all" ? severityFilter : undefined,
+        });
+
+        if (!ignore) {
+          const fetched = res.vulnerabilities || [];
+          setVulns(fetched);
+          setTotalCount(res.total || fetched.length || 0);
+
+          if (fetched.length > 0) {
+            setSelectedVulnKey(`${fetched[0].cve_id}-${fetched[0].asset_id}`);
+          }
+          setLoading(false);
+        }
+      } catch (err: unknown) {
+        if (!ignore) {
+          const msg = err instanceof Error ? err.message : "Failed to load vulnerability findings";
+          setError(msg);
+          setLoading(false);
+        }
+      }
+    }
+
+    void init();
+
+    return () => {
+      ignore = true;
+    };
+  }, [kevFilter, statusFilter, severityFilter]);
 
   const filteredVulns = useMemo(() => {
     if (!search.trim()) return vulns;
@@ -81,68 +129,69 @@ export default function VulnerabilitiesPage() {
     return vulns.filter((v) => v.status === "open").length;
   }, [vulns]);
 
+  const selectedVuln = useMemo(() => {
+    if (!selectedVulnKey) return null;
+    return vulns.find((v) => `${v.cve_id}-${v.asset_id}` === selectedVulnKey) || null;
+  }, [vulns, selectedVulnKey]);
+
   const columns: Column<VulnerabilityRecordItem>[] = [
     {
       key: "cve_id",
-      header: "CVE ID",
+      header: "CVE",
       sortable: true,
-      render: (row) => (
-        <a
-          href={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(row.cve_id)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
-        >
-          {row.cve_id}
-          <ExternalLink className="h-3 w-3 opacity-60" />
-        </a>
-      ),
-    },
-    {
-      key: "asset_id",
-      header: "Affected Asset",
-      sortable: true,
-      render: (row) => (
-        <span className="font-mono text-xs text-slate-800 dark:text-slate-200">
-          {row.asset_id}
-        </span>
-      ),
+      render: (row) => {
+        const isSelected = `${row.cve_id}-${row.asset_id}` === selectedVulnKey;
+        return (
+          <span
+            className={`font-label font-bold ${
+              isSelected ? "text-primary" : "text-on-surface"
+            }`}
+          >
+            {row.cve_id}
+          </span>
+        );
+      },
     },
     {
       key: "cvss_score",
-      header: "CVSS v3",
+      header: "CVSS",
       sortable: true,
-      align: "center",
       render: (row) => {
         const score = row.cvss_score ?? 0;
-        const color =
-          score >= 9.0
-            ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900"
-            : score >= 7.0
-            ? "bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900"
-            : score >= 4.0
-            ? "bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-900"
-            : "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900";
+        const colorClass =
+          score >= 9.0 ? "text-error font-bold" : score >= 7.0 ? "text-warning font-semibold" : "text-secondary";
+
         return (
-          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold border ${color}`}>
-            {row.cvss_score !== null ? row.cvss_score.toFixed(1) : "N/A"}
+          <span className={`font-label tabular-nums text-label-sm ${colorClass}`}>
+            {renderAsciiScoreBar(score)} {score > 0 ? score.toFixed(1) : "N/A"}
           </span>
         );
       },
     },
     {
       key: "known_exploited",
-      header: "CISA KEV",
+      header: "KEV",
       sortable: true,
       align: "center",
       render: (row) =>
         row.known_exploited ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
-            <Flame className="h-3 w-3" /> Exploited
+          <span className="px-gutter-xs py-gutter-xs rounded-xs bg-error-container text-on-error-container border border-error font-label text-label-sm font-bold inline-flex items-center gap-1">
+            <Flame className="h-3 w-3" />
+            KEV
           </span>
         ) : (
-          <span className="text-[11px] text-slate-400 dark:text-slate-500">No</span>
+          <span className="text-on-surface-variant font-label text-label-sm">—</span>
         ),
+    },
+    {
+      key: "asset_id",
+      header: "Asset",
+      sortable: true,
+      render: (row) => (
+        <span className="font-label text-label-sm text-on-surface font-semibold">
+          {row.asset_id}
+        </span>
+      ),
     },
     {
       key: "status",
@@ -151,169 +200,318 @@ export default function VulnerabilitiesPage() {
       render: (row) => {
         const isResolved = row.status === "resolved";
         const isInProgress = row.status === "in_progress";
-        const badgeColor = isResolved
-          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900"
+        const color = isResolved
+          ? "bg-primary-container text-on-primary-container border-primary"
           : isInProgress
-          ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900"
-          : "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900";
+          ? "bg-warning-container text-on-warning-container border-warning"
+          : "bg-error-container text-on-error-container border-error";
+
         return (
-          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${badgeColor}`}>
-            {row.status}
+          <span className={`px-gutter-xs py-gutter-xs rounded-xs font-label text-label-sm border uppercase font-semibold ${color}`}>
+            {row.status.replace("_", " ")}
           </span>
         );
       },
     },
     {
-      key: "source",
-      header: "Scanner / Source",
-      render: (row) => (
-        <span className="text-xs text-slate-600 dark:text-slate-400">
-          {row.source || "Manual"}
-        </span>
-      ),
-    },
-    {
       key: "data_label",
       header: "Provenance",
-      render: (row) => <DataLabelBadge label={row.data_label} />,
+      sortable: true,
+      render: (row) => <DataLabelBadge label={row.data_label} size="sm" />,
     },
     {
-      key: "source_date",
-      header: "Reported",
-      render: (row) => (
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          {formatDate(row.source_date)}
-        </span>
-      ),
+      key: "priority",
+      header: "Priority",
+      sortable: true,
+      align: "right",
+      render: (row) => {
+        const score = row.cvss_score ?? 0;
+        const isP1 = row.known_exploited || score >= 9.0;
+        const isP2 = score >= 7.0;
+
+        return (
+          <span
+            className={`font-label font-bold text-label-sm ${
+              isP1 ? "text-error" : isP2 ? "text-warning" : "text-secondary"
+            }`}
+          >
+            {isP1 ? "P1" : isP2 ? "P2" : "P3"}
+          </span>
+        );
+      },
     },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+    <div className="flex flex-col gap-gutter-xl min-w-0">
+      {/* Title & Stats Badges */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline pb-gutter-md">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Vulnerability Findings
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Correlated CVEs, CVSS severity, CISA KEV exploitation signals, and affected systems (FR-05).
+          <h1 className="font-headline text-headline-lg text-on-surface">Vulnerability Prioritization</h1>
+          <p className="font-body text-body-sm text-on-surface-variant mt-gutter-xs">
+            {totalCount} open CVEs ranked by financial risk contribution and exploit likelihood.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="flex items-center gap-gutter-sm font-label text-label-sm">
+          <span className="px-gutter-sm py-gutter-xs rounded-xs bg-error-container text-on-error-container border border-error font-bold">
+            {kevCount} KEV Active
+          </span>
+          <span className="px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container border border-warning">
+            CISA KEV CATALOG
+          </span>
           <button
-            onClick={() => fetchVulns()}
+            onClick={handleRefresh}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs transition-colors"
+            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xs bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface hover:border-primary transition-colors"
+            title="Refresh vulnerability findings"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
+            <span>$ sync findings</span>
           </button>
         </div>
       </div>
 
-      {/* Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          title="Total Findings"
-          value={String(totalCount)}
-          subtitle="Identified across infrastructure"
-          dataLabel="observed"
-        />
-        <MetricCard
-          title="Known Exploited (KEV)"
-          value={String(kevCount)}
-          subtitle="Active in-the-wild threats"
-          dataLabel="observed"
-        />
-        <MetricCard
-          title="Critical Severity (9.0+)"
-          value={String(criticalCount)}
-          subtitle="Severe systemic risk"
-          dataLabel="observed"
-        />
-        <MetricCard
-          title="Unresolved (Open)"
-          value={String(openCount)}
-          subtitle="Pending remediation action"
-          dataLabel="observed"
-        />
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by CVE-ID, asset ID, or scanner..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
-          />
+      {/* KPI Metrics Row (4 Cards) */}
+      <section aria-label="Vulnerability Findings Metrics" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-lg">
+        <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex flex-col gap-gutter-xs font-label">
+          <span className="text-on-surface-variant text-label-sm uppercase">TOTAL FINDINGS</span>
+          <span className="text-headline-lg font-headline text-on-surface tabular-nums">
+            {totalCount}
+          </span>
+          <span className="text-label-sm text-secondary">Identified across infrastructure</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <Filter className="h-3.5 w-3.5" />
-            <span>Filters:</span>
+        <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex flex-col gap-gutter-xs font-label">
+          <span className="text-on-surface-variant text-label-sm uppercase">KNOWN EXPLOITED (KEV)</span>
+          <span className="text-headline-lg font-headline text-error tabular-nums">
+            {kevCount}
+          </span>
+          <span className="text-label-sm text-error">Active in-the-wild threats</span>
+        </div>
+
+        <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex flex-col gap-gutter-xs font-label">
+          <span className="text-on-surface-variant text-label-sm uppercase">CRITICAL SEVERITY (9.0+)</span>
+          <span className="text-headline-lg font-headline text-error tabular-nums">
+            {criticalCount}
+          </span>
+          <span className="text-label-sm text-error">Severe systemic risk</span>
+        </div>
+
+        <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md flex flex-col gap-gutter-xs font-label">
+          <span className="text-on-surface-variant text-label-sm uppercase">PENDING REMEDIATION</span>
+          <span className="text-headline-lg font-headline text-warning tabular-nums">
+            {openCount}
+          </span>
+          <span className="text-label-sm text-warning">Unresolved vulnerability findings</span>
+        </div>
+      </section>
+
+      {/* Main Content + Detail Drawer Split */}
+      <main className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-xl min-w-0 items-start">
+        {/* Left Column (Table & Filters) */}
+        <div className="xl:col-span-2 flex flex-col gap-gutter-lg min-w-0">
+          {/* Filter Bar */}
+          <div className="bg-surface-container-low border border-outline rounded-sm p-gutter-md grid grid-cols-2 md:grid-cols-4 gap-gutter-md font-label text-label-sm">
+            {/* Search */}
+            <input
+              type="search"
+              placeholder="Filter CVE or asset..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="col-span-2 md:col-span-1 bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+            />
+
+            {/* KEV Status */}
+            <select
+              value={kevFilter}
+              onChange={(e) => setKevFilter(e.target.value)}
+              className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+            >
+              <option value="all">All KEV Status</option>
+              <option value="yes">Known Exploited Only ({kevCount})</option>
+              <option value="no">Not in KEV</option>
+            </select>
+
+            {/* Severity */}
+            <select
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value)}
+              className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Severities</option>
+              <option value="critical">Critical (9.0+)</option>
+              <option value="high">High (7.0 - 8.9)</option>
+              <option value="medium">Medium (4.0 - 6.9)</option>
+              <option value="low">Low (0.1 - 3.9)</option>
+            </select>
+
+            {/* Status */}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="bg-surface-dim border border-outline rounded-xs px-gutter-sm py-gutter-xs text-on-surface focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Statuses</option>
+              <option value="open">Open ({openCount})</option>
+              <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
           </div>
 
-          <select
-            value={kevFilter}
-            onChange={(e) => setKevFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 focus:outline-hidden"
-          >
-            <option value="all">KEV Status (All)</option>
-            <option value="yes">Known Exploited Only</option>
-            <option value="no">Not in KEV</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 focus:outline-hidden"
-          >
-            <option value="all">All Statuses</option>
-            <option value="open">Open</option>
-            <option value="in_progress">In Progress</option>
-            <option value="resolved">Resolved</option>
-          </select>
-
-          <select
-            value={severityFilter}
-            onChange={(e) => setSeverityFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 focus:outline-hidden"
-          >
-            <option value="all">All Severities</option>
-            <option value="critical">Critical (9.0 - 10.0)</option>
-            <option value="high">High (7.0 - 8.9)</option>
-            <option value="medium">Medium (4.0 - 6.9)</option>
-            <option value="low">Low (0.1 - 3.9)</option>
-          </select>
+          {/* Interactive Table */}
+          {loading ? (
+            <StateView state="loading" message="Loading vulnerability registry findings..." />
+          ) : error ? (
+            <StateView state="error" title="Vulnerability Repository Temporarily Unavailable" message={error} onRetry={handleRefresh} />
+          ) : filteredVulns.length === 0 ? (
+            <StateView
+              state="empty"
+              title="No vulnerability findings match criteria"
+              message="Try loosening filter criteria or import fresh scan data via Data Sources."
+            />
+          ) : (
+            <DataTable
+              data={filteredVulns}
+              columns={columns}
+              keyExtractor={(row) => `${row.cve_id}-${row.asset_id}`}
+              pageSize={10}
+              onRowClick={(row) => setSelectedVulnKey(`${row.cve_id}-${row.asset_id}`)}
+              selectedRowKey={selectedVulnKey}
+              caption="Vulnerabilities and security findings list"
+            />
+          )}
         </div>
-      </div>
 
-      {/* Main Table */}
-      {loading ? (
-        <StateView state="loading" message="Loading vulnerability registry findings..." />
-      ) : error ? (
-        <StateView state="error" message={error} onRetry={fetchVulns} />
-      ) : filteredVulns.length === 0 ? (
-        <StateView
-          state="empty"
-          title="No vulnerability findings match criteria"
-          message="Try loosening filter criteria or import fresh scan data via Data Sources."
-        />
-      ) : (
-        <DataTable
-          data={filteredVulns}
-          columns={columns}
-          keyExtractor={(row) => `${row.cve_id}-${row.asset_id}`}
-          pageSize={10}
-          caption="Vulnerabilities and security findings list"
-        />
-      )}
+        {/* Right Column: Vulnerability Detail Drawer */}
+        <aside className="bg-surface-container border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-lg h-fit sticky top-20">
+          <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+            <div>
+              <span className="font-label text-label-sm text-tertiary uppercase">CVE DETAIL</span>
+              <h2 className="font-headline text-headline-md text-on-surface truncate max-w-[240px]">
+                {selectedVuln?.cve_id || "None"}
+              </h2>
+            </div>
+            {selectedVuln && (
+              <button
+                type="button"
+                onClick={() => setSelectedVulnKey(null)}
+                aria-label="Close drawer"
+                className="w-7 h-7 rounded-xs bg-surface-container-high border border-outline text-on-surface-variant hover:text-on-surface font-label text-label-sm flex items-center justify-center transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {selectedVuln ? (
+            <>
+              {/* Triage Note Box */}
+              <div className="bg-tertiary-container/30 border border-tertiary rounded-xs p-gutter-sm font-body text-body-sm text-on-tertiary-container leading-relaxed">
+                Prioritization combines <strong>CVSS v3 severity</strong>, CISA KEV active exploitation in the wild, and target asset criticality.
+              </div>
+
+              {/* Driver Contribution Breakdown */}
+              <div className="flex flex-col gap-gutter-sm font-label text-label-sm">
+                <h3 className="text-on-surface uppercase font-bold">Severity Driver Breakdown</h3>
+
+                {/* CVSS Score Meter */}
+                <div className="flex flex-col gap-gutter-xs">
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">CVSS Base Severity:</span>
+                    <span className="tabular-nums font-bold text-on-surface">
+                      {selectedVuln.cvss_score !== null && selectedVuln.cvss_score !== undefined
+                        ? `${selectedVuln.cvss_score.toFixed(1)} / 10.0`
+                        : "N/A"}
+                    </span>
+                  </div>
+                  <div className="w-full bg-surface-dim h-2 rounded-xs overflow-hidden">
+                    <div
+                      className={`h-2 transition-all ${
+                        (selectedVuln.cvss_score || 0) >= 9
+                          ? "bg-error"
+                          : (selectedVuln.cvss_score || 0) >= 7
+                          ? "bg-warning"
+                          : "bg-secondary"
+                      }`}
+                      style={{
+                        width: `${Math.min(100, Math.max(5, ((selectedVuln.cvss_score || 0) / 10) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* KEV Wild Exploitation Meter */}
+                <div className="flex flex-col gap-gutter-xs">
+                  <div className="flex justify-between">
+                    <span className="text-on-surface-variant">CISA KEV Wild Exploitation:</span>
+                    <span className={`tabular-nums font-bold ${selectedVuln.known_exploited ? "text-error" : "text-on-surface-variant"}`}>
+                      {selectedVuln.known_exploited ? "+45% High Threat" : "None detected"}
+                    </span>
+                  </div>
+                  <div className="w-full bg-surface-dim h-2 rounded-xs overflow-hidden">
+                    <div
+                      className={`h-2 transition-all ${selectedVuln.known_exploited ? "bg-error" : "bg-surface-container"}`}
+                      style={{ width: selectedVuln.known_exploited ? "85%" : "0%" }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Finding Specifications */}
+              <div className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant border-t border-outline-variant pt-gutter-sm">
+                <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                  <span>Impacted Node:</span>
+                  <span className="font-bold text-on-surface">{selectedVuln.asset_id}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                  <span>Triage Status:</span>
+                  <span className="font-semibold text-on-surface uppercase">{selectedVuln.status}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                  <span>Detection Source:</span>
+                  <span className="text-secondary">{selectedVuln.source || "Scanner"}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-outline-variant/60">
+                  <span>Reported Timestamp:</span>
+                  <span className="text-on-surface">{formatDate(selectedVuln.source_date)}</span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span>Data Provenance:</span>
+                  <DataLabelBadge label={selectedVuln.data_label} size="sm" />
+                </div>
+              </div>
+
+              {/* External Advisory Link */}
+              <div className="border-t border-outline-variant pt-gutter-md flex items-center justify-between">
+                <a
+                  href={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(selectedVuln.cve_id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-gutter-xs text-secondary hover:underline font-label text-label-sm"
+                >
+                  <span>$ nvd advisory</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+
+                <span
+                  className={`font-label text-label-sm font-bold ${
+                    selectedVuln.known_exploited || (selectedVuln.cvss_score || 0) >= 9.0
+                      ? "text-error"
+                      : "text-warning"
+                  }`}
+                >
+                  {selectedVuln.known_exploited || (selectedVuln.cvss_score || 0) >= 9.0 ? "P1 Immediate" : "P2 Planned"}
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="p-gutter-xl text-center font-label text-label-sm text-on-surface-variant">
+              Select a vulnerability finding in the table to inspect details.
+            </div>
+          )}
+        </aside>
+      </main>
     </div>
   );
 }

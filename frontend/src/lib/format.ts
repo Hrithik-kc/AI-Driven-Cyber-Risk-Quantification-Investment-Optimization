@@ -29,7 +29,9 @@ export function formatPercent(value: number | null | undefined, decimals = 1): s
     return "0.0%";
   }
 
-  return `${value.toFixed(decimals)}%`;
+  // If the value is a fractional ratio between 0 and 1 (exclusive), convert to percentage
+  const pct = value > 0 && value <= 1.0 ? value * 100 : value;
+  return `${pct.toFixed(decimals)}%`;
 }
 
 export function formatDate(isoString: string | null | undefined): string {
@@ -61,3 +63,5 @@ export function formatShortDate(isoString: string | null | undefined): string {
   }
 }
 
+
+export const formatCurrency = formatINR;

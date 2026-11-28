@@ -14,7 +14,11 @@ export type DataLabel =
 export type DatasetType =
   | "assets"
   | "vulnerabilities"
-  | "incident_assumptions";
+  | "incident_assumptions"
+  | "business_services"
+  | "downtime_assumptions"
+  | "framework_mappings"
+  | "controls";
 
 export interface ApiErrorPayload {
   code: string;

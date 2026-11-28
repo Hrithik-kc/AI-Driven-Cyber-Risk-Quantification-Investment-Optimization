@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Methodology — CyberRisk Terminal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#22C55E',
+        'on-primary': '#04180B',
+        'primary-container': '#0B2E1A',
+        'on-primary-container': '#86EFAC',
+        'secondary': '#22D3EE',
+        'on-secondary': '#041B20',
+        'secondary-container': '#082F3A',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#A78BFA',
+        'on-tertiary': '#160B2E',
+        'tertiary-container': '#26164A',
+        'on-tertiary-container': '#DDD6FE',
+        'warning': '#F59E0B',
+        'on-warning': '#1C1100',
+        'warning-container': '#2E1E04',
+        'on-warning-container': '#FDE68A',
+        'error': '#F87171',
+        'on-error': '#220505',
+        'error-container': '#3B0D0D',
+        'on-error-container': '#FECACA',
+        'surface': '#0A0D0E',
+        'on-surface': '#E6EDF3',
+        'surface-dim': '#07090A',
+        'surface-container-low': '#101518',
+        'surface-container': '#151C21',
+        'surface-container-high': '#1C252C',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#2B3945',
+        'outline-variant': '#1E2830',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Spline Sans Mono"', 'sans-serif'],
+        'title': ['"Spline Sans Mono"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Spline Sans Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500;600;700&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="bg-warning-container border-b border-warning px-gutter-lg py-gutter-xs flex items-center justify-center gap-gutter-sm text-center">
+      <span class="material-symbols-outlined text-warning text-label-md" aria-hidden="true">info</span>
+      <p class="font-label text-label-sm text-on-warning-container">All risk, financial, optimization and framework-coverage outputs are estimates requiring qualified review.</p>
+    </div>
+
+    <header class="bg-surface-container-low border-b border-outline px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 rounded-xs bg-primary-container border border-primary flex items-center justify-center font-label text-label-md text-primary font-bold">&gt;_</span>
+          <span class="font-headline text-title-md text-on-surface">CyberRisk Terminal</span>
+        </div>
+        <div class="hidden md:flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-surface-dim border border-outline-variant rounded-xs font-label text-label-md text-on-surface-variant">
+          <span class="text-primary">root@cyber-risk</span><span>:</span><span class="text-secondary">~/methodology</span><span>$</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xs bg-surface-container border border-outline text-on-surface-variant font-label text-label-sm">Command <kbd class="px-gutter-xs bg-surface-dim border border-outline-variant rounded-xs text-on-surface">Ctrl+K</kbd></button>
+        <span class="px-gutter-sm py-gutter-xs rounded-xs bg-warning-container border border-warning text-on-warning-container font-label text-label-sm tabular-nums">RUN-04 · 18d [STALE]</span>
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-primary-container border border-primary text-on-primary-container font-label text-label-sm"><span class="w-2 h-2 rounded-full bg-primary"></span>API: ONLINE</span>
+      </div>
+    </header>
+
+    <div class="flex-1 flex">
+      <aside class="w-16 lg:w-60 shrink-0 bg-surface-container-low border-r border-outline py-gutter-lg">
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs px-gutter-sm font-label text-label-md">
+          <a href="../overview/Overview.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">dashboard</span><span class="hidden lg:inline">Overview</span></span><span class="hidden lg:inline text-label-sm">g o</span></a>
+          <a href="../assets/Assets.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">dns</span><span class="hidden lg:inline">Assets</span></span><span class="hidden lg:inline text-label-sm">g a</span></a>
+          <a href="../vulnerabilities/Vulnerabilities.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">bug_report</span><span class="hidden lg:inline">Vulnerabilities</span></span><span class="hidden lg:inline text-label-sm">g v</span></a>
+          <a href="../risk-analysis/RiskAnalysis.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">analytics</span><span class="hidden lg:inline">Risk Analysis</span></span><span class="hidden lg:inline text-label-sm">g r</span></a>
+          <a href="../scenarios/Scenarios.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">science</span><span class="hidden lg:inline">Scenarios &amp; Stress</span></span><span class="hidden lg:inline text-label-sm">g s</span></a>
+          <a href="../investments/Investments.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">account_balance_wallet</span><span class="hidden lg:inline">Investments</span></span><span class="hidden lg:inline text-label-sm">g i</span></a>
+          <a href="../data-sources/DataSources.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">database</span><span class="hidden lg:inline">Data Sources</span></span><span class="hidden lg:inline text-label-sm">g d</span></a>
+          <a href="../governance/GovernanceMapping.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">policy</span><span class="hidden lg:inline">Governance</span></span><span class="hidden lg:inline text-label-sm">g m</span></a>
+          <a href="../history/AssessmentHistory.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">history</span><span class="hidden lg:inline">History</span></span><span class="hidden lg:inline text-label-sm">g h</span></a>
+          <a href="../reports/Reports.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs text-on-surface-variant hover:bg-surface-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">description</span><span class="hidden lg:inline">Reports</span></span><span class="hidden lg:inline text-label-sm">g p</span></a>
+          <a href="../methodology/Methodology.html" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded-xs bg-primary-container border border-primary text-on-primary-container"><span class="flex items-center gap-gutter-sm"><span class="material-symbols-outlined text-title-md">menu_book</span><span class="hidden lg:inline">Methodology</span></span><span class="hidden lg:inline text-label-sm opacity-80">g ?</span></a>
+        </nav>
+      </aside>
+
+      <main class="flex-1 p-gutter-xl grid grid-cols-1 lg:grid-cols-4 gap-gutter-xl min-w-0">
+        <!-- Side TOC -->
+        <aside class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg h-fit font-label text-label-sm flex flex-col gap-gutter-xs">
+          <div class="text-primary uppercase mb-gutter-xs">Contents</div>
+          <a href="#formulas" class="text-on-surface hover:text-primary py-gutter-xs">1. Financial Formulas</a>
+          <a href="#glossary" class="text-on-surface-variant hover:text-primary py-gutter-xs">2. Data-Label Glossary</a>
+          <a href="#limitations" class="text-on-surface-variant hover:text-primary py-gutter-xs">3. Limitations &amp; Non-Claims</a>
+          <a href="#maturity" class="text-on-surface-variant hover:text-primary py-gutter-xs">4. Maturity Scale</a>
+        </aside>
+
+        <!-- Documentation Body -->
+        <div class="lg:col-span-3 flex flex-col gap-gutter-xl max-w-prose">
+          <section id="formulas" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+            <h1 class="font-headline text-headline-lg text-on-surface">1. Financial Risk Formulas</h1>
+            <div class="bg-surface-dim border border-outline-variant rounded-xs p-gutter-md font-label text-label-sm flex flex-col gap-gutter-xs">
+              <div><span class="text-primary">EAL</span> = (1/N) * Σ Loss_i</div>
+              <div><span class="text-warning">VaR_95</span> = Quantile_0.95(Loss_1..N)</div>
+              <div><span class="text-error">CVaR_95</span> = Mean(Loss_i | Loss_i &gt;= VaR_95)</div>
+              <div><span class="text-secondary">ROSI</span> = ((Baseline_EAL - Residual_EAL) - Control_Cost) / Control_Cost</div>
+            </div>
+          </section>
+
+          <section id="limitations" class="bg-surface-container-low border border-outline rounded-sm p-gutter-lg flex flex-col gap-gutter-sm">
+            <h2 class="font-headline text-headline-md text-on-surface">2. What This Tool Is Not</h2>
+            <p class="font-body text-body-md text-on-surface-variant">
+              CyberRisk Terminal is a quantitative decision-support aid. It is not an actuarial guarantee, a regulatory audit certification, or an automated control enforcement engine.
+            </p>
+          </section>
+
+          <section id="maturity" class="bg-surface-container-low border border-outline rounded-sm overflow-hidden">
+            <div class="px-gutter-lg py-gutter-md border-b border-outline font-title text-title-md text-on-surface">3. Control Maturity Scale</div>
+            <table class="w-full text-left border-collapse font-label text-label-sm">
+              <thead class="bg-surface-container border-b border-outline text-on-surface-variant">
+                <tr><th class="px-gutter-md py-gutter-sm">Level</th><th class="px-gutter-md py-gutter-sm">Description</th><th class="px-gutter-md py-gutter-sm text-right">Est. Effectiveness</th></tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant tabular-nums">
+                <tr><td class="px-gutter-md py-gutter-sm text-error">L1 · Ad-hoc</td><td class="px-gutter-md py-gutter-sm">Manual, undocumented</td><td class="px-gutter-md py-gutter-sm text-right">15%</td></tr>
+                <tr><td class="px-gutter-md py-gutter-sm text-warning">L2 · Repeatable</td><td class="px-gutter-md py-gutter-sm">Partial coverage</td><td class="px-gutter-md py-gutter-sm text-right">40%</td></tr>
+                <tr><td class="px-gutter-md py-gutter-sm text-secondary">L3 · Defined</td><td class="px-gutter-md py-gutter-sm">Enforced across tier-1</td><td class="px-gutter-md py-gutter-sm text-right">70%</td></tr>
+                <tr><td class="px-gutter-md py-gutter-sm text-primary">L4 · Verified</td><td class="px-gutter-md py-gutter-sm">Continuous telemetry</td><td class="px-gutter-md py-gutter-sm text-right">88%</td></tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <footer class="bg-surface-dim border-t border-outline px-gutter-lg py-gutter-xs flex flex-wrap items-center justify-between gap-gutter-md font-label text-label-sm text-on-surface-variant">
+      <div class="flex items-center gap-gutter-md tabular-nums"><span class="text-primary">[0] API: ONLINE</span><span>dataset:v2026.11.19 [OBSERVED]</span><span>RUN-2026-11-19-04 (18d)</span></div>
+      <div>Estimates only — qualified review required</div>
+      <div class="flex items-center gap-gutter-md"><span>v2.4.0</span><span class="text-secondary">? shortcuts</span></div>
+    </footer>
+  </div>
+
+
+</body></html>

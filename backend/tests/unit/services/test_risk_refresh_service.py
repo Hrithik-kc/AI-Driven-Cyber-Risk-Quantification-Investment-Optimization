@@ -11,6 +11,7 @@ Covers:
 
 from unittest.mock import patch
 import pytest
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from backend.app.database import SessionLocal, init_db
@@ -67,12 +68,15 @@ def test_trigger_asset_level_risk_refresh(db_session: Session):
     if not asset:
         asset = AssetRecord(
             asset_id="AST-101",
-            asset_name="Payment Gateway",
             asset_type="Server",
             criticality="Critical",
             asset_value_inr=1000000.0,
             internet_exposed=True,
             is_current=True,
+            source="UnitTest",
+            source_date=datetime.now(timezone.utc),
+            data_label="user_provided",
+            dataset_id=1,
         )
         db_session.add(asset)
         db_session.commit()

@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System States &amp; Command Palette — CyberRisk Terminal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#22C55E',
+        'on-primary': '#04180B',
+        'primary-container': '#0B2E1A',
+        'on-primary-container': '#86EFAC',
+        'secondary': '#22D3EE',
+        'on-secondary': '#041B20',
+        'secondary-container': '#082F3A',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#A78BFA',
+        'on-tertiary': '#160B2E',
+        'tertiary-container': '#26164A',
+        'on-tertiary-container': '#DDD6FE',
+        'warning': '#F59E0B',
+        'on-warning': '#1C1100',
+        'warning-container': '#2E1E04',
+        'on-warning-container': '#FDE68A',
+        'error': '#F87171',
+        'on-error': '#220505',
+        'error-container': '#3B0D0D',
+        'on-error-container': '#FECACA',
+        'surface': '#0A0D0E',
+        'on-surface': '#E6EDF3',
+        'surface-dim': '#07090A',
+        'surface-container-low': '#101518',
+        'surface-container': '#151C21',
+        'surface-container-high': '#1C252C',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#2B3945',
+        'outline-variant': '#1E2830',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Spline Sans Mono"', 'sans-serif'],
+        'title': ['"Spline Sans Mono"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Spline Sans Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500;600;700&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="bg-warning-container border-b border-warning px-gutter-lg py-gutter-xs flex items-center justify-center gap-gutter-sm text-center">
+      <span class="material-symbols-outlined text-warning text-label-md" aria-hidden="true">info</span>
+      <p class="font-label text-label-sm text-on-warning-container">All risk, financial, optimization and framework-coverage outputs are estimates requiring qualified review.</p>
+    </div>
+
+    <header class="bg-surface-container-low border-b border-outline px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md sticky top-0 z-30">
+      <div class="flex items-center gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 rounded-xs bg-primary-container border border-primary flex items-center justify-center font-label text-label-md text-primary font-bold">&gt;_</span>
+          <span class="font-headline text-title-md text-on-surface">CyberRisk Terminal</span>
+        </div>
+        <div class="hidden md:flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-surface-dim border border-outline-variant rounded-xs font-label text-label-md text-on-surface-variant">
+          <span class="text-primary">root@cyber-risk</span><span>:</span><span class="text-secondary">~/system-states</span><span>$</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-error-container border border-error text-on-error-container font-label text-label-sm"><span class="w-2 h-2 rounded-full bg-error"></span>API: OFFLINE (DEMO)</span>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-xl grid grid-cols-1 lg:grid-cols-3 gap-gutter-xl">
+      <!-- 1. Empty-Data First-Run State -->
+      <section class="bg-surface-container-low border border-outline rounded-sm p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-sm text-secondary">[ STATE 01 · EMPTY FIRST-RUN ]</span>
+          <h2 class="font-headline text-headline-md text-on-surface">No Asset or Vulnerability Datasets Loaded</h2>
+          <p class="font-body text-body-sm text-on-surface-variant">
+            CyberRisk Terminal requires at least one asset inventory and vulnerability scan to compute EAL, VaR, and CVaR.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <a href="../data-sources/DataSources.html" class="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-md">$ upload dataset</a>
+          <button type="button" class="px-gutter-md py-gutter-sm rounded-sm bg-surface-container border border-outline text-on-surface font-label text-label-md">Load synthetic demo</button>
+        </div>
+      </section>
+
+      <!-- 2. Backend-Offline Error State -->
+      <section class="bg-error-container/20 border border-error rounded-sm p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-sm text-error">[ STATE 02 · BACKEND OFFLINE ]</span>
+          <h2 class="font-headline text-headline-md text-on-surface">Engine Unreachable</h2>
+          <p class="font-body text-body-sm text-on-surface-variant">
+            Failed to reach Monte Carlo API at <code class="font-label text-error">/api/v1/health</code> (HTTP 503). Cached assessment RUN-04 remains read-only.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <button type="button" class="px-gutter-md py-gutter-sm rounded-sm bg-error text-on-error font-label text-label-md">$ retry connection</button>
+          <button type="button" class="px-gutter-md py-gutter-sm rounded-sm bg-surface-container border border-outline text-on-surface font-label text-label-md">Inspect diagnostics</button>
+        </div>
+      </section>
+
+      <!-- 3. Command Palette Overlay (Ctrl+K) -->
+      <section class="bg-surface-container border border-primary rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+          <span class="font-label text-label-sm text-primary">[ STATE 03 · COMMAND PALETTE (Ctrl+K) ]</span>
+          <kbd class="px-gutter-xs bg-surface-dim border border-outline rounded-xs font-label text-label-sm">ESC</kbd>
+        </div>
+        <div class="bg-surface-dim border border-outline rounded-xs px-gutter-md py-gutter-sm font-label text-label-md text-on-surface flex items-center gap-gutter-sm">
+          <span class="text-primary">&gt;</span>
+          <span>run</span>
+          <span class="text-on-surface-variant">_</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs font-label text-label-sm">
+          <div class="px-gutter-sm py-gutter-xs rounded-xs bg-primary-container text-on-primary-container flex justify-between"><span>$ run assessment (Monte Carlo)</span><span>g r</span></div>
+          <div class="px-gutter-sm py-gutter-xs rounded-xs hover:bg-surface-container-high text-on-surface flex justify-between"><span>$ optimize budget (Investments)</span><span>g i</span></div>
+          <div class="px-gutter-sm py-gutter-xs rounded-xs hover:bg-surface-container-high text-on-surface flex justify-between"><span>Jump to Data Sources</span><span>g d</span></div>
+          <div class="px-gutter-sm py-gutter-xs rounded-xs hover:bg-surface-container-high text-on-surface flex justify-between"><span>Toggle Reduce Effects</span><span>e</span></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-surface-dim border-t border-outline px-gutter-lg py-gutter-xs flex flex-wrap items-center justify-between gap-gutter-md font-label text-label-sm text-on-surface-variant">
+      <div class="flex items-center gap-gutter-md tabular-nums"><span class="text-error">[0] API: OFFLINE</span><span>cached:RUN-2026-11-19-04</span></div>
+      <div>Estimates only — qualified review required</div>
+      <div class="flex items-center gap-gutter-md"><span>v2.4.0</span><span class="text-secondary">? shortcuts</span></div>
+    </footer>
+  </div>
+
+
+</body></html>

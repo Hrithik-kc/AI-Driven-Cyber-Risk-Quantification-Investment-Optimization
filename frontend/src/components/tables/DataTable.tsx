@@ -17,6 +17,8 @@ interface DataTableProps<T> {
   pageSize?: number;
   emptyMessage?: string;
   caption?: string;
+  onRowClick?: (row: T) => void;
+  selectedRowKey?: string | number | null;
 }
 
 export function DataTable<T>({
@@ -26,6 +28,8 @@ export function DataTable<T>({
   pageSize = 10,
   emptyMessage = "No records to display",
   caption,
+  onRowClick,
+  selectedRowKey,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -73,11 +77,11 @@ export function DataTable<T>({
   );
 
   return (
-    <div className="w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+    <div className="w-full overflow-hidden rounded-sm border border-outline bg-surface-container-low">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-200">
+        <table className="w-full text-left border-collapse font-label text-label-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
-          <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <thead className="bg-surface-container border-b border-outline text-on-surface-variant uppercase text-label-sm">
             <tr>
               {columns.map((col) => {
                 const isSorted = sortKey === col.key;
@@ -93,104 +97,124 @@ export function DataTable<T>({
                     key={col.key}
                     scope="col"
                     style={{ width: col.width }}
-                    className={`px-4 py-3 font-semibold ${alignClass}`}
+                    className={`px-gutter-md py-gutter-sm font-semibold text-on-surface-variant ${alignClass}`}
                     aria-sort={
                       isSorted
                         ? sortOrder === "asc"
                           ? "ascending"
                           : "descending"
-                        : "none"
+                        : undefined
                     }
                   >
                     {col.sortable ? (
                       <button
                         type="button"
                         onClick={() => handleSort(col.key)}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-slate-100 font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-500 rounded px-1 -mx-1"
+                        className="inline-flex items-center gap-gutter-xs hover:text-on-surface focus:outline-none focus:text-primary transition-colors uppercase tracking-wider"
                       >
                         <span>{col.header}</span>
                         {isSorted ? (
                           sortOrder === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5 text-indigo-600" />
+                            <ArrowUp className="h-3.5 w-3.5 text-primary" aria-label="Sorted ascending" />
                           ) : (
-                            <ArrowDown className="h-3.5 w-3.5 text-indigo-600" />
+                            <ArrowDown className="h-3.5 w-3.5 text-primary" aria-label="Sorted descending" />
                           )
                         ) : (
-                          <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                          <ArrowUpDown className="h-3 w-3 opacity-40" aria-label="Click to sort" />
                         )}
                       </button>
                     ) : (
-                      <span>{col.header}</span>
+                      <span className="uppercase tracking-wider">{col.header}</span>
                     )}
                   </th>
                 );
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="divide-y divide-outline-variant font-label text-label-sm">
             {paginatedData.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="px-4 py-8 text-center text-slate-500 italic"
+                  className="px-gutter-md py-gutter-xl text-center text-on-surface-variant"
                 >
                   {emptyMessage}
                 </td>
               </tr>
             ) : (
-              paginatedData.map((row, idx) => (
-                <tr
-                  key={keyExtractor(row, idx)}
-                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                >
-                  {columns.map((col) => {
-                    const alignClass =
-                      col.align === "right"
-                        ? "text-right"
-                        : col.align === "center"
-                        ? "text-center"
-                        : "text-left";
-                    return (
-                      <td
-                        key={col.key}
-                        className={`px-4 py-3 text-slate-800 dark:text-slate-200 ${alignClass}`}
-                      >
-                        {col.render
-                          ? col.render(row)
-                          : String((row as Record<string, unknown>)[col.key] ?? "")}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))
+              paginatedData.map((row, index) => {
+                const key = keyExtractor(row, index);
+                const isSelected = selectedRowKey != null && selectedRowKey === key;
+                return (
+                  <tr
+                    key={key}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    aria-selected={isSelected}
+                    className={`transition-colors duration-state-change ${
+                      isSelected
+                        ? "bg-primary-container/20 text-on-surface"
+                        : "hover:bg-surface-container text-on-surface"
+                    } ${onRowClick ? "cursor-pointer" : ""}`}
+                  >
+                    {columns.map((col) => {
+                      const alignClass =
+                        col.align === "right"
+                          ? "text-right"
+                          : col.align === "center"
+                          ? "text-center"
+                          : "text-left";
+                      return (
+                        <td
+                          key={col.key}
+                          className={`px-gutter-md py-gutter-sm ${alignClass}`}
+                        >
+                          {col.render
+                            ? col.render(row)
+                            : String((row as Record<string, unknown>)[col.key] ?? "—")}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
+      {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 text-xs">
-          <span className="text-slate-600 dark:text-slate-400">
-            Showing {(currentPage - 1) * pageSize + 1} to{" "}
-            {Math.min(currentPage * pageSize, sortedData.length)} of {sortedData.length} records
-          </span>
-          <div className="flex gap-1">
+        <div className="flex items-center justify-between border-t border-outline bg-surface-container px-gutter-md py-gutter-sm font-label text-label-sm text-on-surface-variant">
+          <div>
+            Showing{" "}
+            <span className="text-on-surface tabular-nums">
+              {Math.min((currentPage - 1) * pageSize + 1, sortedData.length)}
+            </span>{" "}
+            to{" "}
+            <span className="text-on-surface tabular-nums">
+              {Math.min(currentPage * pageSize, sortedData.length)}
+            </span>{" "}
+            of <span className="text-on-surface tabular-nums">{sortedData.length}</span> entries
+          </div>
+          <div className="flex items-center gap-gutter-sm">
             <button
-              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+              type="button"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-slate-800 font-medium"
+              className="px-gutter-sm py-gutter-xs rounded-xs border border-outline bg-surface-dim text-on-surface hover:border-primary disabled:opacity-40 disabled:hover:border-outline focus:outline-none focus:ring-1 focus:ring-primary"
             >
-              Previous
+              $ prev
             </button>
-            <span className="px-3 py-1 font-semibold text-slate-700 dark:text-slate-300">
-              {currentPage} / {totalPages}
+            <span className="tabular-nums">
+              Page {currentPage} of {totalPages}
             </span>
             <button
-              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+              type="button"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-slate-800 font-medium"
+              className="px-gutter-sm py-gutter-xs rounded-xs border border-outline bg-surface-dim text-on-surface hover:border-primary disabled:opacity-40 disabled:hover:border-outline focus:outline-none focus:ring-1 focus:ring-primary"
             >
-              Next
+              $ next
             </button>
           </div>
         </div>

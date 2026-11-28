@@ -30,7 +30,9 @@ export default function ReportsPage() {
       try {
         const history = await getAssessmentsHistory();
         if (Array.isArray(history) && history.length > 0) {
-          setLatestAssessment(history[history.length - 1]);
+          // Sort by id desc to guarantee newest assessment
+          const sorted = [...history].sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+          setLatestAssessment(sorted[0]);
         }
       } catch {
         // Fallback gracefully

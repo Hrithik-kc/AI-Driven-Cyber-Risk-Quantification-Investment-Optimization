@@ -48,8 +48,51 @@ def run_portfolio_optimization(
 
     if baseline_eal is None:
         if latest is None:
-            raise ValueError("No baseline assessment found in database. Run assessment first.")
+            return {
+                "status": "awaiting_assessment",
+                "is_feasible": True,
+                "selected_controls": [],
+                "total_cost": 0.0,
+                "remaining_budget": float(budget),
+                "baseline_eal": 0.0,
+                "residual_eal": 0.0,
+                "estimated_eal_reduction": 0.0,
+                "baseline_var": 0.0,
+                "residual_var": 0.0,
+                "var_reduction": 0.0,
+                "baseline_cvar": 0.0,
+                "residual_cvar": 0.0,
+                "cvar_reduction": 0.0,
+                "rosi": 0.0,
+                "net_benefit": 0.0,
+                "diminishing_returns": [],
+                "rationale": "No baseline risk assessment found in database. Run Monte Carlo simulation in Risk Analysis first to calculate financial exposure.",
+                "infeasibility_reason": None,
+            }
         baseline_eal = latest.eal
+
+    if float(baseline_eal) <= 0.0:
+        return {
+            "status": "zero_risk",
+            "is_feasible": True,
+            "selected_controls": [],
+            "total_cost": 0.0,
+            "remaining_budget": float(budget),
+            "baseline_eal": 0.0,
+            "residual_eal": 0.0,
+            "estimated_eal_reduction": 0.0,
+            "baseline_var": 0.0,
+            "residual_var": 0.0,
+            "var_reduction": 0.0,
+            "baseline_cvar": 0.0,
+            "residual_cvar": 0.0,
+            "cvar_reduction": 0.0,
+            "rosi": 0.0,
+            "net_benefit": 0.0,
+            "diminishing_returns": [],
+            "rationale": "Baseline risk exposure is ₹0. No security investments required.",
+            "infeasibility_reason": None,
+        }
 
     baseline_var = latest.var_95 if latest is not None else None
     baseline_cvar = latest.cvar_95 if latest is not None else None

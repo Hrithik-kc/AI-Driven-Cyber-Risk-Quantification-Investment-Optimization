@@ -174,4 +174,6 @@ class ControlSchema:
             "rationale": rationale,
             "dependencies": dependencies,
         }
-        return cleaned, issues
+        errors = [i for i in issues if i.severity == "error"]
+        warnings = [i for i in issues if i.severity == "warning"]
+        return cleaned, errors, warnings
